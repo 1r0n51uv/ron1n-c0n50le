@@ -71,6 +71,8 @@ public sealed class Artwork
     public Dictionary<string, Catalog.LocalizedDescription> Descriptions { get; set; } = [];
     /// <summary>The cover picture (portrait box art), a file in the data folder.</summary>
     public string Card { get; set; } = "";
+    /// <summary>Where that cover came from, for the home panel that can't read this PC's files.</summary>
+    public string CardUrl { get; set; } = "";
     /// <summary>The wide picture behind the home, a file in the data folder.</summary>
     public string Background { get; set; } = "";
     public string CatalogId { get; set; } = "";
@@ -112,8 +114,8 @@ public sealed class Artwork
     /// <summary>Which pictures were fetched: older art (without logo and banner) is completed by itself.</summary>
     public int MediaVersion { get; set; }
 
-    // 3: more backgrounds in turn and the facts for the badges.
-    public const int CurrentMediaVersion = 3;
+    // 3: more backgrounds in turn and the facts for the badges. 4: the cover's address.
+    public const int CurrentMediaVersion = 4;
 
     [JsonIgnore]
     public bool NeedsMedia => !IsMatched || !HasCatalogMedia || MediaVersion < CurrentMediaVersion;

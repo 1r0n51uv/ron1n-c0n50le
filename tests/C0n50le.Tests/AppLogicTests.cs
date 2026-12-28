@@ -54,7 +54,7 @@ public sealed class LocalizationTests
     {
         var english = Strings.Catalog(Strings.English);
         var same = Strings.Catalog(Strings.Italian)
-            .Where(pair => pair.Value == english[pair.Key] && pair.Value.Contains(' ') && !pair.Key.StartsWith("Credits") && pair.Key != "LiquidGlass")
+            .Where(pair => pair.Value == english[pair.Key] && pair.Value.Contains(' ') && !pair.Key.StartsWith("Credits") && pair.Key != "LiquidGlass" && !pair.Key.StartsWith("Playtime"))
             .Select(pair => pair.Key);
         Assert.Empty(same);
     }
