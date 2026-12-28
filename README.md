@@ -41,6 +41,8 @@ c0n50le porta la tua libreria PC in una home ispirata a tvOS. Scegli un gioco ne
 - **Widget nella home.** Meteo della tua città (Open-Meteo), titoli da un feed RSS o Atom a scelta e una galleria che scorre le foto di una cartella, tutto configurabile in Sistema → Widget.
 - **Comandi e manutenzione integrati.** Impostazioni per schermo e scala, prova del controller, icona nell'area di notifica, avvio con Windows, diagnostica e aggiornamenti da GitHub con verifica SHA-256.
 - **Screenshot e registrazioni.** Due combinazioni del controller salvano uno screenshot o un video dello schermo, anche durante una partita.
+- **Ore di gioco.** Ogni card mostra da quanto giochi a quel titolo. Il tempo si conta per i giochi avviati da c0n50le, finché restano aperti.
+- **Pannello di casa.** Con un webhook di Home Assistant, da impostare in Sistema → Widget, i giochi e le ore compaiono anche sul tablet di casa. Senza indirizzo non viene inviato nulla.
 - **Batteria dei controller.** Un widget mostra la carica dei controller collegati.
 
 ### Descrizioni in italiano e inglese

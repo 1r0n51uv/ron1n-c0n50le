@@ -266,13 +266,14 @@ public sealed partial class MainWindow
             var art = _prefs.Art.GetValueOrDefault(game.Id);
             var title = LibraryOrder.DisplayTitle(game, art);
             var running = _session?.Game.Id == game.Id;
-            AutomationProperties.SetName(tile.Card, title);
+            var playtime = PlaytimeLabel(game);
+            AutomationProperties.SetName(tile.Card, playtime.Length > 0 ? $"{title}, {Strings.Format("PlayedFor", playtime)}" : title);
             // A card still waiting for its pictures breathes like a skeleton until they arrive (or none are found).
             var waiting = art is not { HasCatalogMedia: true } && !File.Exists(art?.CardImage) && !_artNotFound.Contains(game.Id);
-            var key = string.Join("|", title, art?.Background, art?.Logo, art?.LogoImage, art?.Banner, art?.Card, art?.CardImage, running, waiting);
+            var key = string.Join("|", title, art?.Background, art?.Logo, art?.LogoImage, art?.Banner, art?.Card, art?.CardImage, running, waiting, playtime);
             if (tile.Card.Tag is string previous && previous == key) continue;
             tile.Card.Tag = key;
-            tile.Card.Content = CardContent(title, art, running);
+            tile.Card.Content = CardContent(title, art, running, playtime);
             if (waiting) StartPulse(tile.Card);
             else StopPulse(tile.Card);
         }
@@ -282,7 +283,7 @@ public sealed partial class MainWindow
     /// A wide card like a tvOS app icon: the game's background with its transparent logo on top; else its wide banner;
     /// else its cover; else its name.
     /// </summary>
-    private static Grid CardContent(string title, Artwork? art, bool running)
+    private static Grid CardContent(string title, Artwork? art, bool running, string playtime)
     {
         var grid = new Grid { CornerRadius = new CornerRadius(30) };
         var media = art is { HasCatalogMedia: true } ? art : null;
@@ -315,6 +316,7 @@ public sealed partial class MainWindow
                 TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(20, 0, 20, 0),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             });
+        if (playtime.Length > 0) grid.Children.Add(GameBadges.PlaytimePill(playtime));
         if (running)
             grid.Children.Add(new Border
             {
@@ -403,7 +405,7 @@ public sealed partial class MainWindow
         if (game is not null) details.Add(SourceLabel(game.Source));
         if (art?.IsMatched == true) details.AddRange(art.Details);
         Home.HeroDetails = string.Join("  ·  ", details);
-        ShowBadges(HeroBadges, game is null ? [] : GameBadges.For(game, art, SourceLabel(game.Source), 29, 900));
+        ShowBadges(HeroBadges, game is null ? [] : GameBadges.For(game, art, SourceLabel(game.Source), PlaytimeLabel(game), 29, 900));
         RefreshDescription(game);
         var running = game is not null && _session?.Game.Id == game.Id;
         Home.IsRunning = _session is not null;
@@ -659,6 +661,7 @@ public sealed partial class MainWindow
             RenderCards();
             DockScroll.ChangeView(0, null, null, true);
             _sessionTimer?.Start();
+            _ = SendPanelAsync();
             RefreshHero(fetch: false);
             HomeMusic.Set(false, DispatcherQueue);
         }
@@ -672,13 +675,23 @@ public sealed partial class MainWindow
     private void PollSession()
     {
         if (_session is null) return;
-        try { if (_session.Poll()) return; }
+        try
+        {
+            if (_session.Poll())
+            {
+                CountPlaytime(_session);
+                return;
+            }
+        }
         catch (Exception ex) { AppLog.Write($"Sessione: {ex.Message}"); }
         var game = _session.Game;
         var timedOut = _session.TimedOut;
         _sessionTimer?.Stop();
         _session.Dispose();
         _session = null;
+        _playClock.Tick(running: false);
+        SavePlaytime();
+        _ = SendPanelAsync();
         GameAudio.RestoreAll();
         AppLog.Write(timedOut ? "Finestra del gioco non trovata" : "Gioco chiuso");
         // The game that just closed moves to the front of the dock, like on a console.
@@ -840,6 +853,7 @@ public sealed partial class MainWindow
         art.MoreBackgrounds = [.. files.More.Select((file, index) => Store(file, "background" + (index + 2))).Where(path => path.Length > 0)];
         art.Info = entry.Info;
         if (art.Logo.Length == 0) _ = FindStoreLogoAsync(game);
+        art.CardUrl = art.Card.Length > 0 ? entry.Cover?.AbsoluteUri ?? "" : "";
         art.CoverAspect = art.Card.Length > 0 ? entry.CoverAspect : 0;
         art.HasCatalogMedia = true;
         art.MediaVersion = Artwork.CurrentMediaVersion;

@@ -16,12 +16,12 @@ namespace C0n50le.Ui;
 public static class GameBadges
 {
     /// <summary>The rating square (when rated) and the facts line, for a panel laid out horizontally or vertically.</summary>
-    public static List<FrameworkElement> For(Game game, Artwork? art, string source, double size, double maxWidth)
+    public static List<FrameworkElement> For(Game game, Artwork? art, string source, string playtime, double size, double maxWidth)
     {
         var info = art?.IsMatched == true ? art.Info ?? new GameInfo() : new GameInfo();
         var result = new List<FrameworkElement>();
         if (Pegi(info.Rating) is { } pegi) result.Add(Rating(pegi, size));
-        var facts = Facts(game, art, source);
+        var facts = Facts(game, art, source, playtime);
         if (facts.Length > 0)
             result.Add(new TextBlock
             {
@@ -32,10 +32,10 @@ public static class GameBadges
         return result;
     }
 
-    /// <summary>Where it comes from, genre, year, platform, developer and players, dot-separated.</summary>
-    public static string Facts(Game game, Artwork? art, string source)
+    /// <summary>Where it comes from, time played, genre, year, platform, developer and players, dot-separated.</summary>
+    public static string Facts(Game game, Artwork? art, string source, string playtime)
     {
-        var parts = new List<string> { source };
+        var parts = new List<string> { source, playtime.Length > 0 ? Strings.Format("PlayedFor", playtime) : "" };
         var info = art?.IsMatched == true ? art.Info ?? new GameInfo() : new GameInfo();
         if (info.IsEmpty)
         {
@@ -75,6 +75,18 @@ public static class GameBadges
         <= 7 => Color.FromArgb(0xFF, 0x4C, 0xAF, 0x50),
         <= 16 => Color.FromArgb(0xFF, 0xF2, 0x9D, 0x12),
         _ => Color.FromArgb(0xFF, 0xE5, 0x39, 0x35)
+    };
+
+    /// <summary>The time played, on the corner of a card: dark and opaque enough to be read over any picture.</summary>
+    public static FrameworkElement PlaytimePill(string playtime) => new Border
+    {
+        CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 4, 12, 5), Margin = new Thickness(14),
+        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+        Background = new SolidColorBrush(Color.FromArgb(190, 0, 0, 0)),
+        Child = new TextBlock
+        {
+            Text = playtime, FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White)
+        }
     };
 
     private static FrameworkElement Rating(int age, double size)

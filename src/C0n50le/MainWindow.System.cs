@@ -434,6 +434,7 @@ public sealed partial class MainWindow
 
     private void WidgetRows()
     {
+        PanelRow();
         Toggle("ShowWidgets", "ShowWidgetsBody", _prefs.ShowWidgets, on => { _prefs.ShowWidgets = on; ApplyWidgets(reload: on); });
         Toggle("ShowWeather", "ShowWeatherBody", _prefs.ShowWeather, on => { _prefs.ShowWeather = on; ApplyWidgets(reload: on); });
         Toggle("ShowBatteries", "ShowBatteriesBody", _prefs.ShowBatteries, on => { _prefs.ShowBatteries = on; ApplyWidgets(reload: false); });
