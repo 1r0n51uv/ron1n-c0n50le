@@ -24,7 +24,7 @@ public static class Program
         _instance = SingleInstance.Enter(SingleInstance.DefaultName, Patience, () => AllowSetForegroundWindow(anyProcess));
         if (_instance is null) return;
         WinRT.ComWrappersSupport.InitializeComWrappers();
-        Application.Start(_ =>
+        Application.Start(parameters =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
             _ = new App();
@@ -45,7 +45,7 @@ public static class Program
         {
             Thread.Sleep(ExitDeadline);
             AppLog.Write("Chiusura forzata: il processo non terminava");
-            Environment.FailFast(null);
+            System.Diagnostics.Process.GetCurrentProcess().Kill();
         }) { IsBackground = true, Name = "Exit deadline" }.Start();
     }
 }
