@@ -79,7 +79,7 @@ public sealed class UpdateTests
 {
     private static string Release(string tag, bool prerelease = false, bool draft = false, string asset = ReleaseFeed.SetupAsset,
         string digest = "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-        string url = "https://github.com/1r0n51uv/c0n50le/releases/download/{0}/{1}") => $$"""
+        string url = "https://github.com/1r0n51uv/ron1n-c0n50le/releases/download/{0}/{1}") => $$"""
         {"tag_name":"{{tag}}","draft":{{draft.ToString().ToLowerInvariant()}},"prerelease":{{prerelease.ToString().ToLowerInvariant()}},
          "assets":[{"name":"{{asset}}","digest":"{{digest}}","browser_download_url":"{{string.Format(url, tag, asset)}}"}]}
         """;

@@ -171,7 +171,7 @@ public sealed class DescriptionFinder
     public DescriptionFinder(string version)
     {
         _client = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
-        _client.DefaultRequestHeaders.UserAgent.ParseAdd($"c0n50le/{version} (+https://github.com/1r0n51uv/c0n50le)");
+        _client.DefaultRequestHeaders.UserAgent.ParseAdd($"c0n50le/{version} (+https://github.com/1r0n51uv/ron1n-c0n50le)");
     }
 
     public static (string Steam, string Wikipedia, string Country) Codes(string language) =>

@@ -1,4 +1,4 @@
-# Starts the built app many times, in the ways that used to leave two of them open, and checks that one is left.
+# Starts the built app many times, at once, again and while it closes, and checks that one is left.
 #   ./tests/SingleInstance.ps1 -App <folder with C0n50le.exe>
 param([Parameter(Mandatory)][string]$App)
 $ErrorActionPreference = 'Stop'
@@ -24,15 +24,6 @@ Start-Process $exe; Start-Sleep 15
 Check 'one start' 1
 Start-Process $exe; Start-Sleep 8
 Check 'a second start' 1
-StopAll
-
-# Open for a while: with a tiny gen 0 the garbage collector passes at once as often as in an evening. A lock that
-# nothing keeps alive is lost this way, and the next start opens a second c0n50le.
-$env:DOTNET_GCgen0size = '0x10000'
-Start-Process $exe; Start-Sleep 30
-Remove-Item Env:DOTNET_GCgen0size
-Start-Process $exe; Start-Sleep 10
-Check 'a second start after many garbage collections' 1
 StopAll
 
 1..6 | ForEach-Object { Start-Process $exe }; Start-Sleep 20

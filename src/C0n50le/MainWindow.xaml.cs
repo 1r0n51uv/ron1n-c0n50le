@@ -221,6 +221,7 @@ public sealed partial class MainWindow : Window
         if (_shutdownComplete) return;
         _shutdownComplete = true;
         _exiting = true;
+        Program.Leaving();
         Strings.Changed -= ApplyTexts;
         // A recording still running is finished, so the file stays playable.
         if (_recorder is { } recorder)
