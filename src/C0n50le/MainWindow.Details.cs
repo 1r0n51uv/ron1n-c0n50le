@@ -77,10 +77,10 @@ public sealed partial class MainWindow
         DetailsHeading.Text = title;
         DetailsSubtitle.Text = Strings.Get("GameDetails");
         DetailsCard.Children.Clear();
-        DetailsCard.Children.Add(CardContent(title, art, _session?.Game.Id == game.Id));
+        DetailsCard.Children.Add(CardContent(title, art, _session?.Game.Id == game.Id, PlaytimeLabel(game)));
         // Beside the card: the rating square, then the facts wrapping under it.
         DetailsInfo.Children.Clear();
-        foreach (var fact in GameBadges.For(game, art, SourceLabel(game.Source), 24, 520))
+        foreach (var fact in GameBadges.For(game, art, SourceLabel(game.Source), PlaytimeLabel(game), 24, 520))
         {
             fact.HorizontalAlignment = HorizontalAlignment.Left;
             if (fact is TextBlock text) text.MaxLines = 4;

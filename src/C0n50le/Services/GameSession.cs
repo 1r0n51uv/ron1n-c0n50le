@@ -22,6 +22,8 @@ public sealed class GameSession : IDisposable
     public Game Game { get; }
     public bool TimedOut { get; private set; }
     public bool HasWindow => _window != 0;
+    /// <summary>The game itself is running, not just its launcher.</summary>
+    public bool HasGame => _game is not null;
 
     public GameSession(Game game, string watch)
     {

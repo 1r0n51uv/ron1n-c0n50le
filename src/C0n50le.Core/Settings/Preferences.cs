@@ -30,6 +30,9 @@ public sealed class Preferences
     /// <summary>The same last plays keyed by exe (upper case), so a game found again under another id keeps its place.</summary>
     public Dictionary<string, DateTimeOffset> PlayedPaths { get; set; } = [];
     public string LastPlayed { get; set; } = "";
+    /// <summary>Seconds played, by game id and by exe with its arguments, for the same reason as <see cref="PlayedPaths"/>.</summary>
+    public Dictionary<string, double> PlaySeconds { get; set; } = [];
+    public Dictionary<string, double> PlaySecondsPaths { get; set; } = [];
 
     // Screen
     public string Screen { get; set; } = "";
@@ -68,6 +71,8 @@ public sealed class Preferences
     public string NewsFeed { get; set; } = "";
     /// <summary>Pictures folder; "" is the Windows Pictures folder.</summary>
     public string GalleryFolder { get; set; } = "";
+    /// <summary>The Home Assistant webhook that shows the games on the home panel; "" sends nothing.</summary>
+    public string PanelUrl { get; set; } = "";
 
     /// <summary>Personal SteamGridDB API key; "" leaves that source of logos and backgrounds off.</summary>
     public string SteamGridDbKey { get; set; } = "";
@@ -107,6 +112,23 @@ public sealed class Preferences
         var byPath = game.Path.Length > 0 && PlayedPaths.TryGetValue(PathKey(game.Path), out var at) ? at : DateTimeOffset.MinValue;
         return byId > byPath ? byId : byPath;
     }
+
+    public void AddPlaytime(Game game, TimeSpan played)
+    {
+        var total = PlaytimeOf(game).TotalSeconds + played.TotalSeconds;
+        PlaySeconds[game.Id] = total;
+        if (game.Path.Length > 0) PlaySecondsPaths[PlayKey(game)] = total;
+    }
+
+    public TimeSpan PlaytimeOf(Game game)
+    {
+        var byId = PlaySeconds.GetValueOrDefault(game.Id);
+        var byPath = game.Path.Length > 0 ? PlaySecondsPaths.GetValueOrDefault(PlayKey(game)) : 0;
+        return TimeSpan.FromSeconds(Math.Max(byId, byPath));
+    }
+
+    // With the arguments: games opened by the same emulator are different games.
+    private static string PlayKey(Game game) => $"{PathKey(game.Path)}|{game.Arguments.Trim()}";
 
     /// <summary>
     /// Turns a starter card into a game of the library once it has an exe: a game added by hand that keeps the card's
@@ -163,10 +185,13 @@ public sealed class Preferences
         Art ??= [];
         Played ??= [];
         PlayedPaths ??= [];
+        PlaySeconds = Valid(PlaySeconds);
+        PlaySecondsPaths = Valid(PlaySecondsPaths);
         foreach (var art in Art.Values.Where(art => art is not null))
         {
             art.Backgrounds ??= [];
             art.CardImage ??= "";
+            art.CardUrl ??= "";
         }
         Manual.RemoveAll(game => game is null || string.IsNullOrWhiteSpace(game.Path));
         foreach (var game in Manual)
@@ -191,9 +216,14 @@ public sealed class Preferences
         if (NewsFeed.Length > 0 && !Widgets.News.IsValidUrl(NewsFeed)) NewsFeed = "";
         GalleryFolder = (GalleryFolder ?? "").Trim();
         SteamGridDbKey = (SteamGridDbKey ?? "").Trim();
+        PanelUrl = (PanelUrl ?? "").Trim();
+        if (PanelUrl.Length > 0 && !Widgets.HomePanel.IsValidUrl(PanelUrl)) PanelUrl = "";
         IgnoredUpdate = (IgnoredUpdate ?? "").Trim();
         if (Language is not ("" or "it-IT" or "en-US")) Language = "";
     }
+
+    private static Dictionary<string, double> Valid(Dictionary<string, double>? seconds) =>
+        (seconds ?? []).Where(entry => entry.Value > 0 && entry.Value < TimeSpan.MaxValue.TotalSeconds / 2).ToDictionary();
 
     /// <summary>Copies a downloaded picture into the art folder under a name tied to the game.</summary>
     public static string StoreImage(string artFolder, string gameId, string kind, string source)

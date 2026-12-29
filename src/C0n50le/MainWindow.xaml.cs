@@ -111,6 +111,7 @@ public sealed partial class MainWindow : Window
             _ => true
         };
         _ = LoadLibraryAsync(firstLoad: true);
+        StartPanel();
         if (show) ShowHome(first: true);
         if (_loadProblem is not null) ShowToast(Strings.Format("PreferencesUnreadable", _loadProblem));
         if (_prefs.CheckUpdates) _ = CheckUpdatesAsync(interactive: false);
@@ -222,6 +223,7 @@ public sealed partial class MainWindow : Window
         if (_shutdownComplete) return;
         _shutdownComplete = true;
         _exiting = true;
+        Program.Leaving();
         Strings.Changed -= ApplyTexts;
         // A recording still running is finished, so the file stays playable.
         if (_recorder is { } recorder)
@@ -252,6 +254,7 @@ public sealed partial class MainWindow : Window
         _tray = null;
         HomeMusic.Set(false, DispatcherQueue);
         Save();
+        ClosePanel();
         AppLog.Write("Uscita");
     }
 

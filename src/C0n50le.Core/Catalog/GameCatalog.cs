@@ -9,7 +9,7 @@ public sealed class GameCatalog
     public GameCatalog(string version)
     {
         _client = new HttpClient(new HttpClientHandler { UseCookies = false }) { Timeout = TimeSpan.FromSeconds(8) };
-        _client.DefaultRequestHeaders.UserAgent.ParseAdd($"c0n50le/{version} (+https://github.com/1r0n51uv/c0n50le)");
+        _client.DefaultRequestHeaders.UserAgent.ParseAdd($"c0n50le/{version} (+https://github.com/1r0n51uv/ron1n-c0n50le)");
     }
 
     public async Task<List<CatalogMatch>> SearchAsync(string title, CancellationToken token = default)

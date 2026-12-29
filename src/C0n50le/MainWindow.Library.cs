@@ -274,13 +274,14 @@ public sealed partial class MainWindow
             var art = _prefs.Art.GetValueOrDefault(game.Id);
             var title = LibraryOrder.DisplayTitle(game, art);
             var running = _session?.Game.Id == game.Id;
-            AutomationProperties.SetName(tile.Card, title);
+            var playtime = PlaytimeLabel(game);
+            AutomationProperties.SetName(tile.Card, playtime.Length > 0 ? $"{title}, {Strings.Format("PlayedFor", playtime)}" : title);
             // A card still waiting for its pictures breathes like a skeleton until they arrive (or none are found).
             var waiting = art is not { HasCatalogMedia: true } && !File.Exists(art?.CardImage) && !_artNotFound.Contains(game.Id);
-            var key = string.Join("|", title, art?.Background, art?.Logo, art?.LogoImage, art?.Banner, art?.Card, art?.CardImage, running, waiting);
+            var key = string.Join("|", title, art?.Background, art?.Logo, art?.LogoImage, art?.Banner, art?.Card, art?.CardImage, running, waiting, playtime);
             if (tile.Card.Tag is string previous && previous == key) continue;
             tile.Card.Tag = key;
-            tile.Card.Content = CardContent(title, art, running);
+            tile.Card.Content = CardContent(title, art, running, playtime);
             // New content for the card that has the focus: its name scrolls from the start.
             if (tile.Card.FocusState != FocusState.Unfocused) ScrollingText.SetActive(tile.Card, true);
             if (waiting) StartPulse(tile.Card);
@@ -292,7 +293,7 @@ public sealed partial class MainWindow
     /// A wide card like a tvOS app icon: the game's background with its transparent logo on top; else its wide banner;
     /// else its cover; else its name.
     /// </summary>
-    private static Grid CardContent(string title, Artwork? art, bool running)
+    private static Grid CardContent(string title, Artwork? art, bool running, string playtime)
     {
         var grid = new Grid { CornerRadius = new CornerRadius(30) };
         var media = art is { HasCatalogMedia: true } ? art : null;
@@ -326,6 +327,7 @@ public sealed partial class MainWindow
                 MaxLines = 3, LineHeight = 34, Margin = new Thickness(20, 0, 20, 0), Active = false,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             });
+        if (playtime.Length > 0) grid.Children.Add(GameBadges.PlaytimePill(playtime));
         if (running)
             grid.Children.Add(new Border
             {
@@ -414,7 +416,7 @@ public sealed partial class MainWindow
         if (game is not null) details.Add(SourceLabel(game.Source));
         if (art?.IsMatched == true) details.AddRange(art.Details);
         Home.HeroDetails = string.Join("  ·  ", details);
-        ShowBadges(HeroBadges, game is null ? [] : GameBadges.For(game, art, SourceLabel(game.Source), 29, 900));
+        ShowBadges(HeroBadges, game is null ? [] : GameBadges.For(game, art, SourceLabel(game.Source), PlaytimeLabel(game), 29, 900));
         RefreshDescription(game);
         var running = game is not null && _session?.Game.Id == game.Id;
         Home.IsRunning = _session is not null;
@@ -693,6 +695,7 @@ public sealed partial class MainWindow
             RenderCards();
             DockScroll.ChangeView(0, null, null, true);
             _sessionTimer?.Start();
+            _ = SendPanelAsync();
             RefreshHero(fetch: false);
             HomeMusic.Set(false, DispatcherQueue);
         }
@@ -710,7 +713,15 @@ public sealed partial class MainWindow
     private void PollSession()
     {
         if (_session is null) return;
-        try { if (_session.Poll()) { UpdateLaunch(); return; } }
+        try
+        {
+            if (_session.Poll())
+            {
+                UpdateLaunch();
+                CountPlaytime(_session);
+                return;
+            }
+        }
         catch (Exception ex) { AppLog.Write($"Sessione: {ex.Message}"); }
         var game = _session.Game;
         var timedOut = _session.TimedOut;
@@ -718,6 +729,9 @@ public sealed partial class MainWindow
         _session.Dispose();
         _session = null;
         EndLaunch();
+        _playClock.Tick(running: false);
+        SavePlaytime();
+        _ = SendPanelAsync();
         GameAudio.RestoreAll();
         AppLog.Write(timedOut ? "Finestra del gioco non trovata" : "Gioco chiuso");
         // The game that just closed moves to the front of the dock, like on a console.
@@ -812,8 +826,9 @@ public sealed partial class MainWindow
 
     /// <summary>The pictures of an entry, downloaded to temporary files (deleted on dispose).</summary>
     /// <param name="CardAspect">The card picture's width over height when it isn't the catalog's cover; 0 otherwise.</param>
+    /// <param name="CardUrl">Where the card picture was downloaded from; null when there is none.</param>
     internal sealed record CatalogFiles(string? Cover, string? Background, string? Logo, string? Banner, string?[] More,
-        double CardAspect = 0) : IDisposable
+        double CardAspect = 0, string? CardUrl = null) : IDisposable
     {
         public void Dispose()
         {
@@ -874,7 +889,9 @@ public sealed partial class MainWindow
         var cover = wide.File ?? await TryDownload(entry.Cover, token);
         var shown = (await backgrounds).Select(picture => picture.File).ToList();
         return new CatalogFiles(cover, shown.FirstOrDefault(), (await logo).FirstOrDefault().File, await banner,
-            [.. shown.Skip(1)], wide.File is not null ? wide.Picture!.Aspect : 0);
+            [.. shown.Skip(1)], wide.File is not null ? wide.Picture!.Aspect : 0,
+            // Where the card came from, for the home panel that can't read this PC's files.
+            wide.File is not null ? wide.Picture!.Url.AbsoluteUri : cover is not null ? entry.Cover?.AbsoluteUri : null);
     }
 
     /// <summary>The first <paramref name="count"/> pictures of the list that download, in the list's order.</summary>
@@ -972,6 +989,7 @@ public sealed partial class MainWindow
         art.MoreBackgrounds = [.. files.More.Select((file, index) => Store(file, "background" + (index + 2))).Where(path => path.Length > 0)];
         art.Info = entry.Info;
         _ = FindMissingArtAsync(game, match);
+        art.CardUrl = art.Card.Length > 0 ? files.CardUrl ?? "" : "";
         art.CoverAspect = art.Card.Length > 0 ? (files.CardAspect > 0 ? files.CardAspect : entry.CoverAspect) : 0;
         art.HasCatalogMedia = true;
         art.MediaVersion = Artwork.CurrentMediaVersion;
