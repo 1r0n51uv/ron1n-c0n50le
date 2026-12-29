@@ -21,6 +21,54 @@ public sealed class GameCatalog
             .OrderByDescending(match => LaunchBoxParser.Normalize(match.Title) == normalized).ToList();
     }
 
+    /// <summary>
+    /// The pictures of the same title on the other platforms, for when the matched release has none (a game with no
+    /// logo for Windows may have one for Switch). At most <paramref name="pages"/> other releases are looked at.
+    /// </summary>
+    public async Task<List<ArtCandidate>> OtherPlatformArtAsync(CatalogMatch match, string title, int pages = 4, CancellationToken token = default)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return [];
+        var html = await _client.GetStringAsync(new Uri(LaunchBoxParser.Site, "/games/results/" + Uri.EscapeDataString(title.Trim())), token);
+        var found = new List<ArtCandidate>();
+        foreach (var other in LaunchBoxParser.OtherPlatforms(LaunchBoxParser.ParseSearch(html), match.Title, match.Id).Take(pages))
+        {
+            try { found.AddRange(await GalleryAsync(other.Page, token)); }
+            catch (HttpRequestException) { }
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// A game's logos and heroes from SteamGridDB (its Steam app id if it has one, else the best match of the title).
+    /// Needs the user's own API key; with none, nothing is asked and nothing is sent.
+    /// </summary>
+    public async Task<List<ArtCandidate>> SteamGridDbArtAsync(string key, uint? steamId, string title, CancellationToken token = default)
+    {
+        if (string.IsNullOrWhiteSpace(key) || (steamId is null && string.IsNullOrWhiteSpace(title))) return [];
+        const string api = "https://www.steamgriddb.com/api/v2/";
+        async Task<string?> Get(string path)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, api + path);
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key.Trim());
+            using var response = await _client.SendAsync(request, token);
+            // A refused key or a missing game is "nothing found", never an error to show.
+            return response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync(token) : null;
+        }
+        var id = steamId is { } app ? ArtSources.ParseSteamGridDbGame(await Get($"games/steam/{app}")) : null;
+        if (id is null && !string.IsNullOrWhiteSpace(title))
+            id = ArtSources.ParseSteamGridDbGame(await Get("search/autocomplete/" + Uri.EscapeDataString(title.Trim())), title);
+        if (id is not { } game) return [];
+        // Still pictures only. The grids are asked in the two wide sizes (Steam's 920x430 and 460x215): without that
+        // filter almost all of them are the tall 600x900 ones, which a wide card shows badly.
+        const string filter = "nsfw=false&humor=false&types=static";
+        var logos = Get($"logos/game/{game}?{filter}");
+        var heroes = Get($"heroes/game/{game}?{filter}");
+        var grids = Get($"grids/game/{game}?dimensions=460x215,920x430&{filter}");
+        await Task.WhenAll(logos, heroes, grids);
+        return [.. ArtSources.ParseSteamGridDb(await logos, "Logo"), .. ArtSources.ParseSteamGridDb(await heroes, "Hero"),
+            .. ArtSources.ParseSteamGridDb(await grids, "Grid")];
+    }
+
     /// <summary>Every picture in the LaunchBox gallery of an assigned title.</summary>
     public async Task<List<ArtCandidate>> GalleryAsync(Uri page, CancellationToken token = default)
     {

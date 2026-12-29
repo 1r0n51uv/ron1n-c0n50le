@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using C0n50le.Core.Catalog;
+using C0n50le.Core.Diagnostics;
 using C0n50le.Core.Input;
 using C0n50le.Core.Library;
 using C0n50le.Core.Localization;
@@ -269,6 +271,7 @@ public sealed partial class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SystemPill, Strings.Get("System"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(DesktopPill, Strings.Get("BackToDesktop"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PowerPill, Strings.Get("ExitApp"));
+        RefreshUpdatePill();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SystemBack, Strings.Get("HintBack"));
         UpdateInputLabel();
         Home.RefreshTexts();
@@ -285,9 +288,35 @@ public sealed partial class MainWindow : Window
     private async void OnPowerClick(object sender, RoutedEventArgs e)
     {
         if (IsOverlayOpen) return;
-        var message = Strings.Get(_session is null ? "ExitAppPrompt" : "ExitWhileRunning");
-        if (await AlertAsync(Strings.Get("ExitApp"), message, null, Strings.Get("Cancel"), Strings.Get("ExitApp")) == 1)
-            ExitApp();
+        // Quitting c0n50le leaves a running game open; shutting the PC down closes it with everything else.
+        var message = Strings.Get(_session is null ? "PowerChoice" : "PowerChoiceRunning");
+        _nextAlertTones = new() { [1] = "TvWarningButton", [2] = "TvDangerButton" };
+        switch (await AlertAsync(Strings.Get("ExitApp"), message, null, Strings.Get("Cancel"), Strings.Get("ExitApp"), Strings.Get("ShutdownPc")))
+        {
+            case 1:
+                ExitApp();
+                break;
+            case 2:
+                ShutdownPc();
+                break;
+        }
+    }
+
+    /// <summary>Asks Windows to shut down in a few seconds, then quits, so the settings and a recording are saved first.</summary>
+    private void ShutdownPc()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("shutdown.exe", "/s /t 5") { UseShellExecute = false, CreateNoWindow = true });
+            AppLog.Write("Spegnimento del PC richiesto");
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            AppLog.Write($"Spegnimento non riuscito: {ex.Message}");
+            ShowToast(Strings.Format("ShutdownFailed", ex.Message));
+            return;
+        }
+        ExitApp();
     }
 
     private void OnDesktopClick(object sender, RoutedEventArgs e)

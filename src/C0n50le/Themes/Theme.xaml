@@ -11,7 +11,13 @@
     <SolidColorBrush x:Key="FocusBrush" Color="#E5FFFFFF"/>
     <SolidColorBrush x:Key="FocusTextBrush" Color="#FF000000"/>
     <SolidColorBrush x:Key="ControlBrush" Color="#FF3A3A3C"/>
-    <SolidColorBrush x:Key="CancelBrush" Color="#FFB3261E"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="#FFC62828"/>
+    <SolidColorBrush x:Key="WarningBrush" Color="#FFD9730D"/>
+    <!-- The light that moves over a coloured button when it is focused: it keeps its colour and only brightens, top to bottom. -->
+    <LinearGradientBrush x:Key="ToneFocusBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#66FFFFFF" Offset="0"/>
+        <GradientStop Color="#1FFFFFFF" Offset="1"/>
+    </LinearGradientBrush>
     <SolidColorBrush x:Key="ConfirmBrush" Color="#FF1F8A3B"/>
     <SolidColorBrush x:Key="MaterialStrokeBrush" Color="#1AFFFFFF"/>
     <SolidColorBrush x:Key="ScrimBrush" Color="#80000000"/>
@@ -204,6 +210,74 @@
         </Grid>
     </ControlTemplate>
 
+    <!-- The same focus for a coloured button (green, orange, red): it does not turn white. It keeps its colour, brightens with a
+         soft gradient, gets a light ring and grows a little, and its text stays white. -->
+    <ControlTemplate x:Key="TonePlatterTemplate" TargetType="Button">
+        <Grid x:Name="Root">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal"/>
+                    <VisualState x:Name="PointerOver"/>
+                    <VisualState x:Name="Pressed">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0:0:0.08"/>
+                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0:0:0.08"/>
+                        </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0"/>
+                        </Storyboard>
+                    </VisualState>
+                </VisualStateGroup>
+                <VisualStateGroup x:Name="FocusStates">
+                    <VisualStateGroup.Transitions>
+                        <VisualTransition GeneratedDuration="0:0:0.16">
+                            <VisualTransition.GeneratedEasingFunction>
+                                <CubicEase EasingMode="EaseOut"/>
+                            </VisualTransition.GeneratedEasingFunction>
+                        </VisualTransition>
+                    </VisualStateGroup.Transitions>
+                    <VisualState x:Name="Unfocused"/>
+                    <VisualState x:Name="Focused">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="Platter" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                            <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                            <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="{StaticResource FocusScale}" Duration="0"/>
+                            <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="{StaticResource FocusScale}" Duration="0"/>
+                        </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="PointerFocused">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="Platter" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                            <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                            <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="{StaticResource FocusScale}" Duration="0"/>
+                            <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="{StaticResource FocusScale}" Duration="0"/>
+                        </Storyboard>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <Grid RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <ScaleTransform x:Name="Press"/>
+                </Grid.RenderTransform>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"/>
+                <Border x:Name="Platter" Opacity="0" Background="{StaticResource ToneFocusBrush}" CornerRadius="{TemplateBinding CornerRadius}"/>
+                <Border x:Name="Ring" Opacity="0" BorderBrush="#CCFFFFFF" BorderThickness="3" CornerRadius="{TemplateBinding CornerRadius}"/>
+                <ContentPresenter x:Name="Content" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  Padding="{TemplateBinding Padding}" Foreground="White"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  RenderTransformOrigin="0.5,0.5" AutomationProperties.AccessibilityView="Raw">
+                    <ContentPresenter.RenderTransform>
+                        <ScaleTransform x:Name="Scale"/>
+                    </ContentPresenter.RenderTransform>
+                </ContentPresenter>
+            </Grid>
+        </Grid>
+    </ControlTemplate>
+
     <!-- The same, on a glass of its own (liquid when chosen): for buttons that sit on the artwork, not on a panel. -->
     <ControlTemplate x:Key="GlassPlatterTemplate" TargetType="Button">
         <Grid x:Name="Root">
@@ -311,14 +385,27 @@
         <Setter Property="FontWeight" Value="Medium"/>
     </Style>
 
-    <!-- Cancelling is the destructive/escape action; keep it unmistakably red. -->
+    <!-- Cancelling is the quiet way out: grey, like any plain button. -->
     <Style x:Key="TvCancelButton" TargetType="Button" BasedOn="{StaticResource TvAlertButton}">
-        <Setter Property="Background" Value="{StaticResource CancelBrush}"/>
+        <Setter Property="Background" Value="{StaticResource ControlBrush}"/>
     </Style>
 
-    <!-- The main action of a modal (the one A selects) is green, opposite the red Cancel. Only in modals. -->
+    <!-- The main action of a modal (the one A selects) is green. Only in modals. -->
     <Style x:Key="TvConfirmButton" TargetType="Button" BasedOn="{StaticResource TvAlertButton}">
+        <Setter Property="Template" Value="{StaticResource TonePlatterTemplate}"/>
         <Setter Property="Background" Value="{StaticResource ConfirmBrush}"/>
+    </Style>
+
+    <!-- Leaving the app: orange. -->
+    <Style x:Key="TvWarningButton" TargetType="Button" BasedOn="{StaticResource TvAlertButton}">
+        <Setter Property="Template" Value="{StaticResource TonePlatterTemplate}"/>
+        <Setter Property="Background" Value="{StaticResource WarningBrush}"/>
+    </Style>
+
+    <!-- Destructive actions (remove, overwrite, shut the PC down): red. -->
+    <Style x:Key="TvDangerButton" TargetType="Button" BasedOn="{StaticResource TvAlertButton}">
+        <Setter Property="Template" Value="{StaticResource TonePlatterTemplate}"/>
+        <Setter Property="Background" Value="{StaticResource DangerBrush}"/>
     </Style>
 
     <!-- Secondary actions such as Skip stay quiet and grey. -->

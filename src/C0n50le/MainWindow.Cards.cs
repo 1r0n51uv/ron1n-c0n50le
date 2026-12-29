@@ -58,6 +58,7 @@ public sealed partial class MainWindow
             entries.Add(new(Strings.Get("RemoveGame"), "", Action: async () =>
             {
                 if (_session?.Game.Id == game.Id) return;
+                _nextAlertTones = new() { [0] = "TvDangerButton" };
                 if (await AlertAsync(Strings.Get("RemoveGame"), Strings.Format("RemoveGameBody", game.Title), null,
                         Strings.Get("Remove"), Strings.Get("Cancel")) != 0) return;
                 _prefs.Manual.RemoveAll(entry => entry.Id == game.Id);
@@ -186,7 +187,11 @@ public sealed partial class MainWindow
     /// </summary>
     private async Task<int> AlertAsync(string title, string body, FrameworkElement? content, params string[] buttons)
     {
-        if (_alert is not null) return -1;
+        if (_alert is not null)
+        {
+            _nextAlertTones = null;
+            return -1;
+        }
         CloseMenu(restoreFocus: false);
         _alertOrigin = Root.XamlRoot is null ? null : FocusManager.GetFocusedElement(Root.XamlRoot) as Control;
         AlertTitle.Text = title;
@@ -197,10 +202,17 @@ public sealed partial class MainWindow
         _nextAlertWidth = 0;
         AlertButtons.Children.Clear();
         var completion = _alert = new TaskCompletionSource<int>();
+        var tones = _nextAlertTones;
+        _nextAlertTones = null;
+        // Cancel is grey; saving, adding, applying and installing (and the first button otherwise) are green; what leaves the
+        // app is orange and what destroys something is red, as the caller says.
+        var confirming = new[] { "Save", "Add", "Apply", "Install" }.Select(key => Strings.Get(key)).ToHashSet();
         for (var index = 0; index < buttons.Length; index++)
         {
             var choice = index;
-            var style = buttons[index] == Strings.Get("Cancel") ? "TvCancelButton" : index == 0 ? "TvConfirmButton" : "TvAlertButton";
+            var style = tones is not null && tones.TryGetValue(index, out var tone) ? tone
+                : buttons[index] == Strings.Get("Cancel") ? "TvCancelButton"
+                : index == 0 || confirming.Contains(buttons[index]) ? "TvConfirmButton" : "TvAlertButton";
             var button = new Button { Style = ThemeManager.Style(style), Content = buttons[index] };
             button.Click += (_, _) =>
             {
@@ -372,7 +384,7 @@ public sealed partial class MainWindow
             try
             {
                 var entry = await _catalog.GetAsync(match, Strings.Language, request.Token);
-                var files = await DownloadAllAsync(entry, request.Token);
+                var files = await DownloadAllAsync(game, match, entry, request.Token);
                 if (request.IsCancellationRequested) { files.Dispose(); return; }
                 chosen = (match, entry, files);
                 previewBackground.Source = LoadImage(files.Background ?? files.Banner ?? files.Cover, 900);

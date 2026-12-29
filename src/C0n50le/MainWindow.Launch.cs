@@ -31,7 +31,7 @@ public sealed partial class MainWindow
         var hasLogo = HeroLogo.Visibility == Visibility.Visible && HeroLogo.Source is not null;
         FrameworkElement from = hasLogo ? HeroLogo : HeroTitleText;
         FrameworkElement subject = hasLogo ? LaunchLogo : LaunchTitle;
-        (hasLogo ? LaunchTitle : LaunchLogo).Visibility = Visibility.Collapsed;
+        (hasLogo ? (FrameworkElement)LaunchTitle : LaunchLogo).Visibility = Visibility.Collapsed;
 
         // Where the logo is now, in window coordinates, so that it leaves from exactly there.
         from.UpdateLayout();

@@ -148,6 +148,19 @@ public static class LaunchBoxParser
         .ToList();
 
     /// <summary>
+    /// The same title on the other platforms ("FC 27" on Switch when the game was matched on Windows), best first:
+    /// Windows, then the consoles in the order of the search. The match itself is left out.
+    /// </summary>
+    public static List<CatalogMatch> OtherPlatforms(IEnumerable<CatalogMatch> found, string title, string exceptId)
+    {
+        var normalized = Normalize(title);
+        return found.Where(match => match.Id != exceptId && Normalize(match.Title) == normalized)
+            .DistinctBy(match => match.Id)
+            .OrderByDescending(match => string.Equals(match.Platform, "Windows", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    /// <summary>
     /// The match to apply by itself: the only result with exactly that title, preferring the Windows one when the
     /// title exists on several platforms. Null when it isn't clear: the user picks in "Search for another title".
     /// </summary>

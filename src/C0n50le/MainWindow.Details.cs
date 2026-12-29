@@ -25,6 +25,9 @@ public sealed partial class MainWindow
     private Game? _detailsGame;
     private double _nextAlertWidth;
 
+    /// <summary>The next alert's buttons that are not the usual grey/green, by index: "TvWarningButton" (leaving) or "TvDangerButton".</summary>
+    private Dictionary<int, string>? _nextAlertTones;
+
     private bool DetailsOpen => DetailsPage.Visibility == Visibility.Visible;
     private bool PageOpen => SystemPage.Visibility == Visibility.Visible || DetailsOpen;
 
@@ -117,6 +120,10 @@ public sealed partial class MainWindow
             backgrounds > 0 ? Strings.Format("BackgroundsCount", backgrounds)
             : art.BackgroundsToShow(File.Exists).Count > 0 ? Strings.Get("BackgroundsCatalog") : Strings.Get("NotSet"), matched,
             () => PickArtAsync(game, ArtUse.Background));
+        var shown = art.BackgroundsToShow(File.Exists);
+        DetailRow("StartBackground", "StartBackgroundBody",
+            shown.Contains(art.StartBackground) ? Strings.Format("BackgroundNumber", shown.ToList().IndexOf(art.StartBackground) + 1)
+            : Strings.Get("StartRandom"), matched && shown.Count > 1, () => PickStartBackgroundAsync(game));
         var description = art.Descriptions.GetValueOrDefault(Strings.Language + "|" + DescriptionTitle(game, art));
         var wikipedia = art.DescriptionSource == DescriptionSources.Wikipedia;
         DetailRow("DescriptionRow", "DescriptionRowBody",
@@ -144,7 +151,7 @@ public sealed partial class MainWindow
         {
             // A starter card given an exe is a new game now: the page follows it.
             _detailsGame = await EditGameAsync(game);
-            RenderDetails(5);
+            RenderDetails(6);
         });
         if (focusRow is { } row && row >= 0 && row < DetailsRows.Children.Count && DetailsRows.Children[row] is Button button)
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => button.Focus(FocusState.Keyboard));
@@ -185,7 +192,7 @@ public sealed partial class MainWindow
         Save();
         if (!quiet) ShowToast(Strings.Get("DescriptionUpdated"));
         if (SelectedGame?.Id == game.Id && !_heroShowsAction) RefreshDescription(game);
-        if (_detailsGame?.Id == game.Id) RenderDetails(4);
+        if (_detailsGame?.Id == game.Id) RenderDetails(5);
     }
 
     // ───────── Choosing pictures ─────────
@@ -215,7 +222,7 @@ public sealed partial class MainWindow
         {
             FontSize = 23, TextWrapping = TextWrapping.Wrap, Foreground = ThemeManager.Brush("TextSecondaryBrush"), Text = Strings.Get("LoadingImages")
         };
-        var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 272, ItemHeight = 168, MaximumRowsOrColumns = 3 };
+        var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 272, ItemHeight = 168, MaximumRowsOrColumns = 3, Margin = new Thickness(20, 20, 0, 4) };
         panel.Children.Add(status);
         panel.Children.Add(new ScrollViewer
         {
@@ -286,7 +293,16 @@ public sealed partial class MainWindow
             var gallery = Uri.TryCreate(art.CatalogUrl, UriKind.Absolute, out var page)
                 ? Collect(() => _catalog.GalleryAsync(page, cancellation.Token)) : Task.CompletedTask;
             var steam = Collect(() => _catalog.SteamArtAsync(game.SteamId, DescriptionTitle(game, art), cancellation.Token));
-            await Task.WhenAll(gallery, steam);
+            // The same title on the other LaunchBox platforms, and SteamGridDB when the user gave a key.
+            var others = page is not null && LaunchBoxParser.IsDetailsPage(page)
+                ? Collect(() => _catalog.OtherPlatformArtAsync(
+                    new CatalogMatch(art.CatalogTitle.Length > 0 ? art.CatalogTitle : DescriptionTitle(game, art), page),
+                    art.CatalogTitle.Length > 0 ? art.CatalogTitle : DescriptionTitle(game, art), 4, cancellation.Token))
+                : Task.CompletedTask;
+            var grid = _prefs.SteamGridDbKey.Length > 0
+                ? Collect(() => _catalog.SteamGridDbArtAsync(_prefs.SteamGridDbKey, game.SteamId, DescriptionTitle(game, art), cancellation.Token))
+                : Task.CompletedTask;
+            await Task.WhenAll(gallery, steam, others, grid);
             if (cancellation.IsCancellationRequested) return;
             foreach (var candidate in ArtSources.For(use, found).Take(30))
                 Add(new ArtChoice { Online = candidate, Label = $"{candidate.Source} · {candidate.Label}" });
@@ -347,6 +363,58 @@ public sealed partial class MainWindow
         RenderDetails(use switch { ArtUse.Card => 1, ArtUse.Logo => 2, _ => 3 });
     }
 
+    /// <summary>
+    /// The background to show first, chosen among the game's own backgrounds in the same thumbnail popup as the
+    /// backgrounds themselves; "random" forgets the choice, so a different one starts each time.
+    /// </summary>
+    private async Task PickStartBackgroundAsync(Game game)
+    {
+        var art = _prefs.ArtFor(game);
+        var shown = art.BackgroundsToShow(File.Exists);
+        var choices = shown.Select(file => new ArtChoice
+        {
+            File = file, Label = Strings.Format("BackgroundNumber", shown.ToList().IndexOf(file) + 1), Selected = file == art.StartBackground
+        }).ToList();
+        var grid = new VariableSizedWrapGrid
+        {
+            Orientation = Orientation.Horizontal, ItemWidth = 272, ItemHeight = 168, MaximumRowsOrColumns = 3, Margin = new Thickness(20, 20, 0, 4)
+        };
+        void Choose(ArtChoice choice)
+        {
+            Sounds.Play(UiSound.Move);
+            foreach (var other in choices.Where(other => other != choice && other.Selected))
+            {
+                other.Selected = false;
+                MarkTile(other);
+            }
+            choice.Selected = true;
+            MarkTile(choice);
+        }
+        foreach (var choice in choices)
+        {
+            var current = choice;
+            current.Tile = ArtTile(current, () => Choose(current));
+            grid.Children.Add(current.Tile);
+            MarkTile(current);
+        }
+        var panel = new StackPanel { Spacing = 14 };
+        panel.Children.Add(new TextBlock
+        {
+            FontSize = 23, TextWrapping = TextWrapping.Wrap, Foreground = ThemeManager.Brush("TextSecondaryBrush"), Text = Strings.Get("StartBackgroundBody")
+        });
+        panel.Children.Add(new ScrollViewer
+        {
+            Content = grid, MaxHeight = 540, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, IsTabStop = false,
+            HorizontalScrollMode = ScrollMode.Disabled
+        });
+        _nextAlertWidth = 900;
+        var answer = await AlertAsync(Strings.Get("StartBackground"), "", panel, Strings.Get("Save"), Strings.Get("StartRandom"), Strings.Get("Cancel"));
+        if (answer is not (0 or 1)) return;
+        art.StartBackground = answer == 0 ? choices.FirstOrDefault(choice => choice.Selected)?.File ?? "" : "";
+        Save();
+        if (!_heroShowsAction) RefreshHero(fetch: false);
+        RenderDetails(4);
+    }
     /// <summary>A thumbnail: grows a little when focused, shows a tick and a ring when chosen.</summary>
     private Button ArtTile(ArtChoice choice, Action toggle)
     {
@@ -401,7 +469,7 @@ public sealed partial class MainWindow
             if (choice.Online is not null)
             {
                 choice.Selected = false;
-                tile.Visibility = Visibility.Collapsed;
+                (tile.Parent as Panel)?.Children.Remove(tile);
             }
         };
         tile.Click += (_, _) => toggle();
