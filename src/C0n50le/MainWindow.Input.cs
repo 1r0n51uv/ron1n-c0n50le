@@ -42,6 +42,8 @@ public sealed partial class MainWindow
             _topBarPointerInside = false;
             UpdateTopBar();
         };
+        UpdatePill.GotFocus += (_, _) => UpdateTopBar();
+        UpdatePill.LostFocus += (_, _) => DispatcherQueue.TryEnqueue(UpdateTopBar);
         SystemPill.GotFocus += (_, _) => UpdateTopBar();
         DesktopPill.GotFocus += (_, _) => UpdateTopBar();
         PowerPill.GotFocus += (_, _) => UpdateTopBar();

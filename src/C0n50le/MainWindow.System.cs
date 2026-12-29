@@ -220,6 +220,37 @@ public sealed partial class MainWindow
             ShowToast(Strings.Format("LibraryUpdated", _games.Count));
             Rerender();
         });
+        ActionRow("ReloadContent", "ReloadContentBody", "", async () =>
+        {
+            // Not while a game is running: the home is hidden behind it and the dock must not be rebuilt under it.
+            if (_session is not null) { ShowToast(Strings.Get("CloseGameFirst")); return; }
+            // Keep what was picked by hand, or overwrite that too: the user decides, since it can't be undone.
+            _nextAlertTones = new() { [1] = "TvDangerButton" };
+            var answer = await AlertAsync(Strings.Get("ReloadContent"), Strings.Get("ReloadContentConfirm"), null,
+                Strings.Get("ReloadKeepChoices"), Strings.Get("ReloadAll"), Strings.Get("Cancel"));
+            if (answer is not (0 or 1)) return;
+            _artworkLookup?.Cancel();
+            var count = _prefs.ResetAllArt(_paths.ArtFolder, includeChosen: answer == 1);
+            _fetched.Clear();
+            _artNotFound.Clear();
+            Save();
+            AppLog.Write($"Contenuti ricaricati: {count} giochi azzerati");
+            ShowToast(Strings.Get("ContentReloading"));
+            // A new scan rebuilds the dock and looks every game up again, one after the other, like a first configuration.
+            await LoadLibraryAsync();
+            Rerender();
+        });
+        ActionRow("SteamGridDbKey", "SteamGridDbKeyBody", _prefs.SteamGridDbKey.Length > 0 ? Strings.Get("KeySet") : Strings.Get("NotSet"), async () =>
+        {
+            var fields = new StackPanel { Spacing = 14 };
+            var key = Field(fields, Strings.Get("FieldApiKey"), _prefs.SteamGridDbKey);
+            if (await AlertAsync(Strings.Get("SteamGridDbKey"), Strings.Get("SteamGridDbKeyBody"), fields, Strings.Get("Save"), Strings.Get("Cancel")) != 0) return;
+            _prefs.SteamGridDbKey = key.Text.Trim();
+            // Games that still miss a logo or background get another try with the new key.
+            _fetched.Clear();
+            Save();
+            Rerender();
+        });
         var hidden = LibraryOrder.HiddenGames(_prefs, _detected);
         ActionRow("HiddenGames", "HiddenGamesBody", hidden.Count.ToString(), () =>
         {
@@ -528,8 +559,10 @@ public sealed partial class MainWindow
         ActionRow("BackToDesktop", "BackToDesktopBody", "", () => { HideHome(); return Task.CompletedTask; });
         ActionRow("ExitApp", "ExitAppBody", "", async () =>
         {
+            _nextAlertTones = new() { [0] = "TvWarningButton" };
             if (_session is not null && await AlertAsync(Strings.Get("ExitApp"), Strings.Get("ExitWhileRunning"), null,
                     Strings.Get("ExitApp"), Strings.Get("Cancel")) != 0) return;
+            _nextAlertTones = null;
             ExitApp();
         });
     }
@@ -537,6 +570,9 @@ public sealed partial class MainWindow
     private void UpdateRows()
     {
         Info("InstalledVersion", Updater.CurrentVersion);
+        // The update the top bar's icon points at, ready to install from here.
+        if (_availableUpdate is { } available)
+            ActionRow("InstallUpdate", "InstallUpdateBody", available.Tag, () => OfferUpdateAsync(available));
         Toggle("CheckUpdates", "CheckUpdatesBody", _prefs.CheckUpdates, on => _prefs.CheckUpdates = on);
         Toggle("BetaUpdates", "BetaUpdatesBody", _prefs.BetaUpdates, on => _prefs.BetaUpdates = on);
         ActionRow("CheckNow", "CheckNowBody", "", () => CheckUpdatesAsync(interactive: true));

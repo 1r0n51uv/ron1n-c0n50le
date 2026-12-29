@@ -91,6 +91,48 @@ public sealed class PreferencesTests : IDisposable
     }
 
     [Fact]
+    public void Reloading_all_content_forgets_the_catalogs_work_but_keeps_what_the_user_chose()
+    {
+        var art = Path.Combine(_folder, "art");
+        Directory.CreateDirectory(art);
+        var source = Path.Combine(_folder, "cover.jpg");
+        File.WriteAllText(source, "x");
+        var card = Preferences.StoreImage(art, "g", "card", source);
+        var logo = Preferences.StoreImage(art, "g", "logo", source);
+        var more = Preferences.StoreImage(art, "g", "background2", source);
+        var chosen = Preferences.StoreImage(art, "g", "chosen", source);
+        var preferences = new Preferences();
+        preferences.Art["g"] = new Artwork
+        {
+            Card = card, Logo = logo, Background = card, MoreBackgrounds = [more], Description = "text", HasCatalogMedia = true,
+            MediaVersion = Artwork.CurrentMediaVersion, CatalogId = "launchbox:1", CatalogUrl = "https://gamesdb.launchbox-app.com/games/details/1",
+            CatalogTitle = "Game", Info = new C0n50le.Core.Catalog.GameInfo { Year = "2026" }, CardImage = chosen, DescriptionSource = DescriptionSources.Wikipedia
+        };
+
+        Assert.Equal(1, preferences.ResetAllArt(art));
+
+        var reset = preferences.Art["g"];
+        Assert.True(reset.NeedsMedia);
+        Assert.False(reset.IsMatched);
+        Assert.Equal("", reset.Logo + reset.Card + reset.Background + reset.Description + reset.CatalogUrl + reset.CatalogTitle);
+        Assert.Empty(reset.MoreBackgrounds);
+        Assert.True(reset.Info.IsEmpty);
+        Assert.False(File.Exists(card) || File.Exists(logo) || File.Exists(more));
+        Assert.True(File.Exists(chosen));
+        Assert.Equal(chosen, reset.CardImage);
+        Assert.Equal(DescriptionSources.Wikipedia, reset.DescriptionSource);
+
+        // Asked to overwrite the choices too, nothing of them is left, files included.
+        preferences.Art["g"].LogoImage = chosen;
+        preferences.Art["g"].Backgrounds = [chosen];
+        Assert.Equal(1, preferences.ResetAllArt(art, includeChosen: true));
+        Assert.Equal("", reset.CardImage + reset.LogoImage);
+        Assert.Empty(reset.Backgrounds);
+        Assert.Equal(DescriptionSources.Automatic, reset.DescriptionSource);
+        Assert.False(File.Exists(chosen));
+    }
+
+    [Fact]
     public void Screenshot_combination_defaults_and_never_overlaps_the_home_one()
     {
         var fresh = new Preferences();

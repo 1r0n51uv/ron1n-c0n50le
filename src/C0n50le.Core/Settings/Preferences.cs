@@ -74,6 +74,9 @@ public sealed class Preferences
     /// <summary>The Home Assistant webhook that shows the games on the home panel; "" sends nothing.</summary>
     public string PanelUrl { get; set; } = "";
 
+    /// <summary>Personal SteamGridDB API key; "" leaves that source of logos and backgrounds off.</summary>
+    public string SteamGridDbKey { get; set; } = "";
+
     // Start
     public bool OpenFullscreen { get; set; } = true;
     public bool CloseToTray { get; set; } = true;
@@ -212,6 +215,7 @@ public sealed class Preferences
         NewsFeed = (NewsFeed ?? "").Trim();
         if (NewsFeed.Length > 0 && !Widgets.News.IsValidUrl(NewsFeed)) NewsFeed = "";
         GalleryFolder = (GalleryFolder ?? "").Trim();
+        SteamGridDbKey = (SteamGridDbKey ?? "").Trim();
         PanelUrl = (PanelUrl ?? "").Trim();
         if (PanelUrl.Length > 0 && !Widgets.HomePanel.IsValidUrl(PanelUrl)) PanelUrl = "";
         IgnoredUpdate = (IgnoredUpdate ?? "").Trim();
@@ -230,6 +234,18 @@ public sealed class Preferences
         File.Copy(source, destination + ".tmp", overwrite: true);
         File.Move(destination + ".tmp", destination, overwrite: true);
         return destination;
+    }
+
+    /// <summary>
+    /// Makes every game look as if it had never been configured: the catalogs' match, pictures and texts are forgotten
+    /// (see <see cref="Artwork.ResetCatalog"/>) and their files deleted; the pictures the user picked by hand stay unless
+    /// <paramref name="includeChosen"/>. Returns how many games were reset.
+    /// </summary>
+    public int ResetAllArt(string artFolder, bool includeChosen = false)
+    {
+        foreach (var art in Art.Values) art.ResetCatalog(includeChosen);
+        PruneArt(artFolder);
+        return Art.Count;
     }
 
     /// <summary>Deletes pictures in the art folder that no game points at any more.</summary>

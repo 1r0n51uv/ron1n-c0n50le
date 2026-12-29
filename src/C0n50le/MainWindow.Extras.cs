@@ -15,7 +15,8 @@ namespace C0n50le;
 
 public sealed partial class MainWindow
 {
-    private bool IntroVisible => IntroLayer.Visibility == Visibility.Visible;
+    // The launch screen counts as the intro: input, music, focus and updates wait while either is up.
+    private bool IntroVisible => IntroLayer.Visibility == Visibility.Visible || LaunchLayer.Visibility == Visibility.Visible;
     private bool TourVisible => TourLayer.Visibility == Visibility.Visible;
     private int _tourIndex;
     private DispatcherQueueTimer? _tourTimer;
@@ -266,6 +267,24 @@ public sealed partial class MainWindow
     // ───────── Updates ─────────
     private bool _checkingUpdates;
     private UpdateOffer? _pendingUpdate;
+    private UpdateOffer? _availableUpdate;
+
+    /// <summary>Shows the update icon in the top bar while a newer version is known.</summary>
+    private void RefreshUpdatePill()
+    {
+        UpdatePill.Visibility = _availableUpdate is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_availableUpdate is not { } update) return;
+        var text = Strings.Format("UpdatePillTip", update.Tag);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UpdatePill, text);
+        ToolTipService.SetToolTip(UpdatePill, text);
+    }
+
+    private void OnUpdatePillClick(object sender, RoutedEventArgs e)
+    {
+        if (IsOverlayOpen) return;
+        _category = Math.Max(0, Array.FindIndex(SystemCategories, category => category.Key == "CategoryUpdates"));
+        OpenSystem();
+    }
 
     private async Task CheckUpdatesAsync(bool interactive)
     {
@@ -278,9 +297,14 @@ public sealed partial class MainWindow
             if (update is null)
             {
                 _pendingUpdate = null;
+                _availableUpdate = null;
+                RefreshUpdatePill();
                 if (interactive) ShowToast(Strings.Format("UpToDate", Updater.CurrentVersion));
                 return;
             }
+            // Known from now on, even when it was declined before: the top bar's icon keeps pointing at it.
+            _availableUpdate = update;
+            RefreshUpdatePill();
             if (!interactive && (!_prefs.CheckUpdates || update.Tag == _prefs.IgnoredUpdate)) return;
             AppLog.Write($"Aggiornamento disponibile: {update.Tag}");
             if (_session is not null || !IsForeground || IsOverlayOpen || IntroVisible)

@@ -1,6 +1,7 @@
 <Window x:Class="C0n50le.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:C0n50le.Ui">
     <Grid x:Name="Root" Background="{StaticResource BackdropBrush}" XYFocusKeyboardNavigation="Enabled">
         <Grid.Resources>
             <Style x:Key="Caption" TargetType="TextBlock">
@@ -61,9 +62,10 @@
                             </Grid>
                             <!-- The game's facts as badges: source, age rating, genre, year, platform, developer, players. -->
                             <StackPanel x:Name="HeroBadges" Orientation="Horizontal" Spacing="12" Margin="0,4,0,4"/>
-                            <TextBlock Text="{x:Bind Home.HeroDescription, Mode=OneWay}" Visibility="{x:Bind Home.HasHeroDescription, Mode=OneWay}" FontSize="29" FontWeight="Medium" LineHeight="36"
-                                       LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" MaxLines="3" MaxWidth="900"
-                                       HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}"/>
+                            <!-- Three lines; a longer text scrolls to its end and starts again, instead of ending in "…". -->
+                            <ui:ScrollingText Text="{x:Bind Home.HeroDescription, Mode=OneWay}" Visibility="{x:Bind Home.HasHeroDescription, Mode=OneWay}"
+                                              FontSize="29" FontWeight="Medium" LineHeight="36" MaxLines="3" MaxWidth="900"
+                                              HorizontalAlignment="Left" Foreground="{StaticResource TextBrush}"/>
                             <!-- While the description (or its translation) is on its way: three lines that breathe. -->
                             <StackPanel x:Name="HeroSkeleton" Spacing="12" Visibility="Collapsed" Margin="0,6,0,0">
                                 <Border Width="860" Height="24" CornerRadius="12" HorizontalAlignment="Left" Background="{StaticResource GlyphCircleBrush}"/>
@@ -149,6 +151,10 @@
                         </Grid>
                         <FontIcon Glyph="&#xE7F4;" FontSize="22" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,10,0"
                                   VerticalAlignment="Center"/>
+                        <!-- Only when a newer version exists: takes to System → Updates. -->
+                        <Button x:Name="UpdatePill" Style="{StaticResource TvAppBarButton}" Click="OnUpdatePillClick" Visibility="Collapsed">
+                            <FontIcon Glyph="&#xE896;" FontSize="24" Foreground="#FF4ADE80"/>
+                        </Button>
                         <Button x:Name="SystemPill" Style="{StaticResource TvAppBarButton}" Click="OnSystemClick">
                             <FontIcon Glyph="&#xE713;" FontSize="24"/>
                         </Button>
@@ -368,6 +374,17 @@
                 </ContentControl>
             </Grid>
         </Viewbox>
+
+        <!-- ───────── Launch: the game's background and logo while it starts ───────── -->
+        <Grid x:Name="LaunchLayer" Visibility="Collapsed">
+            <Grid x:Name="LaunchBack" Background="{StaticResource BackdropBrush}">
+                <Image x:Name="LaunchBackdrop" Stretch="UniformToFill" VerticalAlignment="Top"/>
+                <Rectangle Fill="{StaticResource DimBrush}" Opacity=".45"/>
+            </Grid>
+            <Image x:Name="LaunchLogo" Visibility="Collapsed" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock x:Name="LaunchTitle" Visibility="Collapsed" FontSize="76" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}"/>
+        </Grid>
 
         <!-- ───────── Intro ───────── -->
         <Grid x:Name="IntroLayer" Visibility="Collapsed" Background="{StaticResource BackdropBrush}">

@@ -234,8 +234,16 @@ public sealed partial class MainWindow
                 card.Translation = lift;
             }
         }
-        card.GotFocus += (_, _) => Update(true);
-        card.LostFocus += (_, _) => Update(false);
+        card.GotFocus += (_, _) =>
+        {
+            Update(true);
+            ScrollingText.SetActive(card, true);
+        };
+        card.LostFocus += (_, _) =>
+        {
+            Update(false);
+            ScrollingText.SetActive(card, false);
+        };
     }
 
     private readonly ThemeShadow _shadow = new();
@@ -274,6 +282,8 @@ public sealed partial class MainWindow
             if (tile.Card.Tag is string previous && previous == key) continue;
             tile.Card.Tag = key;
             tile.Card.Content = CardContent(title, art, running, playtime);
+            // New content for the card that has the focus: its name scrolls from the start.
+            if (tile.Card.FocusState != FocusState.Unfocused) ScrollingText.SetActive(tile.Card, true);
             if (waiting) StartPulse(tile.Card);
             else StopPulse(tile.Card);
         }
@@ -310,10 +320,11 @@ public sealed partial class MainWindow
             grid.Children.Add(TitleOnArt(title));
         }
         else
-            grid.Children.Add(new TextBlock
+            // A long name scrolls to its end while the card has the focus.
+            grid.Children.Add(new ScrollingText
             {
                 Text = title, FontSize = 27, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextAlignment = TextAlignment.Center,
-                TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(20, 0, 20, 0),
+                MaxLines = 3, LineHeight = 34, Margin = new Thickness(20, 0, 20, 0), Active = false,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             });
         if (playtime.Length > 0) grid.Children.Add(GameBadges.PlaytimePill(playtime));
@@ -335,10 +346,10 @@ public sealed partial class MainWindow
         gradient.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, 0, 0, 0), Offset = 0.3 });
         gradient.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(190, 0, 0, 0), Offset = 1 });
         veil.Background = gradient;
-        veil.Children.Add(new TextBlock
+        veil.Children.Add(new ScrollingText
         {
             Text = title, FontSize = 25, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Margin = new Thickness(20, 0, 20, 16),
-            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Bottom,
+            VerticalAlignment = VerticalAlignment.Bottom, Active = false,
             Foreground = new SolidColorBrush(Microsoft.UI.Colors.White)
         });
         return veil;
@@ -417,7 +428,7 @@ public sealed partial class MainWindow
         HeroLogo.Visibility = logo is null ? Visibility.Collapsed : Visibility.Visible;
         HeroTitleText.Visibility = logo is null ? Visibility.Visible : Visibility.Collapsed;
         // One or more backgrounds: the first now, the others in turn while the game stays selected.
-        _heroBackgrounds = art?.BackgroundsToShow(File.Exists) ?? [];
+        _heroBackgrounds = art is null ? [] : Artwork.BackgroundOrder(art.BackgroundsToShow(File.Exists), art.StartBackground, Random.Shared);
         _heroBackground = 0;
         var background = _heroBackgrounds.Count > 0 ? _heroBackgrounds[0] : null;
         ShowBackdrop(background);
@@ -581,7 +592,16 @@ public sealed partial class MainWindow
         timer.Tick += (_, _) =>
         {
             if (_heroBackgrounds.Count < 2 || _heroShowsAction || !AppWindow.IsVisible || PageOpen) return;
-            _heroBackground = (_heroBackground + 1) % _heroBackgrounds.Count;
+            _heroBackground++;
+            if (_heroBackground >= _heroBackgrounds.Count)
+            {
+                // A new round: the others again in a new random order, never the same picture twice in a row.
+                var last = _heroBackgrounds[^1];
+                var rest = _heroBackgrounds.Where(path => path != _heroBackgrounds[0]).OrderBy(_ => Random.Shared.Next()).ToList();
+                if (rest.Count > 1 && rest[0] == last) (rest[0], rest[^1]) = (rest[^1], rest[0]);
+                _heroBackgrounds = [_heroBackgrounds[0], .. rest];
+                _heroBackground = 1;
+            }
             ShowBackdrop(_heroBackgrounds[_heroBackground]);
         };
         return timer;
@@ -649,6 +669,20 @@ public sealed partial class MainWindow
             if (!_session.Resume()) ShowToast(Strings.Get("WindowNotReady"));
             return;
         }
+        if (_launchPending) return;
+        _launchPending = true;
+        // The launch screen comes first, the moment the button is pressed: it needs the home as it is now (the hero's
+        // logo and position), and the game's process, the saves and the dock's rebuild below can each take a while on
+        // this thread. They wait until the screen's first frame has been drawn.
+        try { BeginLaunch(); }
+        catch (Exception ex) { AppLog.Write($"Schermata di avvio: {ex.Message}"); EndLaunch(); }
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => StartSession(game));
+    }
+
+    private bool _launchPending;
+
+    private void StartSession(Game game)
+    {
         try
         {
             _session = new GameSession(game, _prefs.Watched.GetValueOrDefault(game.Id, game.WatchProcess));
@@ -668,8 +702,12 @@ public sealed partial class MainWindow
         catch (Exception ex)
         {
             AppLog.Write($"Avvio non riuscito: {ex.Message}");
+            _session?.Dispose();
+            _session = null;
+            EndLaunch();
             ShowToast(Strings.Format("LaunchFailed", ex.Message));
         }
+        finally { _launchPending = false; }
     }
 
     private void PollSession()
@@ -679,6 +717,7 @@ public sealed partial class MainWindow
         {
             if (_session.Poll())
             {
+                UpdateLaunch();
                 CountPlaytime(_session);
                 return;
             }
@@ -689,6 +728,7 @@ public sealed partial class MainWindow
         _sessionTimer?.Stop();
         _session.Dispose();
         _session = null;
+        EndLaunch();
         _playClock.Tick(running: false);
         SavePlaytime();
         _ = SendPanelAsync();
@@ -775,7 +815,7 @@ public sealed partial class MainWindow
     private async Task ApplyCatalogAsync(Game game, CatalogMatch match, CancellationToken token)
     {
         var entry = await _catalog.GetAsync(match, Strings.Language, token);
-        var files = await DownloadAllAsync(entry, token);
+        var files = await DownloadAllAsync(game, match, entry, token);
         try
         {
             token.ThrowIfCancellationRequested();
@@ -785,7 +825,10 @@ public sealed partial class MainWindow
     }
 
     /// <summary>The pictures of an entry, downloaded to temporary files (deleted on dispose).</summary>
-    internal sealed record CatalogFiles(string? Cover, string? Background, string? Logo, string? Banner, string?[] More) : IDisposable
+    /// <param name="CardAspect">The card picture's width over height when it isn't the catalog's cover; 0 otherwise.</param>
+    /// <param name="CardUrl">Where the card picture was downloaded from; null when there is none.</param>
+    internal sealed record CatalogFiles(string? Cover, string? Background, string? Logo, string? Banner, string?[] More,
+        double CardAspect = 0, string? CardUrl = null) : IDisposable
     {
         public void Dispose()
         {
@@ -794,37 +837,130 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task<CatalogFiles> DownloadAllAsync(CatalogEntry entry, CancellationToken token)
+    /// <summary>How many background pictures a game should have: the main one and the ones that follow it on the home.</summary>
+    private const int WantedBackgrounds = 6, MinimumBackgrounds = 5;
+
+    /// <summary>
+    /// A game's pictures, source by source: SteamGridDB first (when the user gave a key), then Steam, then the catalog's
+    /// own. Each picture is the first of that order that downloads: the logo, a wide card (SteamGridDB's horizontal
+    /// grid, Steam's header; only when neither exists the catalog's box art) and up to <see cref="WantedBackgrounds"/>
+    /// backgrounds.
+    /// </summary>
+    private async Task<CatalogFiles> DownloadAllAsync(Game game, CatalogMatch match, CatalogEntry entry, CancellationToken token)
     {
-        var cover = TryDownload(entry.Cover, token);
-        var background = TryDownload(entry.Background, token);
-        var logo = TryDownload(entry.Logo, token);
+        var title = DescriptionTitle(game, _prefs.ArtFor(game));
+        async Task<List<ArtCandidate>> Safe(string name, Func<Task<List<ArtCandidate>>> get)
+        {
+            try { return await get(); }
+            catch (Exception ex) when (!token.IsCancellationRequested
+                && ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                AppLog.Write($"Immagini da {name}: {ex.Message}");
+                return [];
+            }
+        }
+        var grid = Safe("SteamGridDB", async () =>
+        {
+            var found = await _catalog.SteamGridDbArtAsync(_prefs.SteamGridDbKey, game.SteamId, match.Title, token);
+            // The catalog's title may be spelled otherwise than the game's own: try that name too.
+            return found.Count > 0 || LaunchBoxParser.Normalize(title) == LaunchBoxParser.Normalize(match.Title) ? found
+                : await _catalog.SteamGridDbArtAsync(_prefs.SteamGridDbKey, game.SteamId, title, token);
+        });
+        var steam = Safe("Steam", () => _catalog.SteamArtAsync(game.SteamId, title, token));
+        await Task.WhenAll(grid, steam);
+
+        // The catalog's own pictures take part as the last source, sized like the pages say they are.
+        var own = new List<ArtCandidate>();
+        void Own(Uri? uri, string label, int width, int height)
+        {
+            if (uri is not null) own.Add(new ArtCandidate(uri, "LaunchBox", label, width, height));
+        }
+        Own(entry.Logo, "Clear Logo", 800, 300);
+        Own(entry.Background, "Fanart - Background", 1920, 1080);
+        foreach (var uri in entry.MoreBackgrounds) Own(uri, "Fanart - Background", 1920, 1080);
+
+        var logo = DownloadFirstAsync(ArtSources.ForSources(ArtUse.Logo, await grid, await steam, own), 1, token);
+        var card = DownloadFirstAsync(ArtSources.ForSources(ArtUse.Card, await grid, await steam), 1, token);
+        var backgrounds = DownloadFirstAsync(ArtSources.ForSources(ArtUse.Background, await grid, await steam, own), WantedBackgrounds, token);
         var banner = TryDownload(entry.Banner, token);
-        var more = Task.WhenAll(entry.MoreBackgrounds.Select(uri => TryDownload(uri, token)));
-        await Task.WhenAll(cover, background, logo, banner, more);
-        return new CatalogFiles(await cover, await background, await logo, await banner, await more);
+        await Task.WhenAll(logo, card, backgrounds, banner);
+
+        var wide = (await card).FirstOrDefault();
+        var cover = wide.File ?? await TryDownload(entry.Cover, token);
+        var shown = (await backgrounds).Select(picture => picture.File).ToList();
+        return new CatalogFiles(cover, shown.FirstOrDefault(), (await logo).FirstOrDefault().File, await banner,
+            [.. shown.Skip(1)], wide.File is not null ? wide.Picture!.Aspect : 0,
+            // Where the card came from, for the home panel that can't read this PC's files.
+            wide.File is not null ? wide.Picture!.Url.AbsoluteUri : cover is not null ? entry.Cover?.AbsoluteUri : null);
     }
 
-    /// <summary>LaunchBox has no logo for this game: take Steam's library logo, so every card and top shelf has one.</summary>
-    private async Task FindStoreLogoAsync(Game game)
+    /// <summary>The first <paramref name="count"/> pictures of the list that download, in the list's order.</summary>
+    private async Task<List<(ArtCandidate? Picture, string? File)>> DownloadFirstAsync(
+        IReadOnlyList<ArtCandidate> candidates, int count, CancellationToken token)
     {
+        var got = new List<(ArtCandidate? Picture, string? File)>();
+        var queue = candidates.Take(count * 4).ToList();
+        for (var next = 0; next < queue.Count && got.Count < count;)
+        {
+            var batch = queue.Skip(next).Take(count - got.Count).ToList();
+            next += batch.Count;
+            var files = await Task.WhenAll(batch.Select(picture => TryDownload(picture.Url, token)));
+            for (var i = 0; i < batch.Count; i++)
+                if (files[i] is { } file) got.Add((batch[i], file));
+        }
+        return got;
+    }
+
+    /// <summary>
+    /// What is still missing once the game's pictures are in: a logo, or fewer than <see cref="MinimumBackgrounds"/>
+    /// backgrounds. The same title on the other LaunchBox platforms is the last place to look (FC 27 has no logo for
+    /// Windows but has one for Switch). With nothing found, the card shows the game's name.
+    /// </summary>
+    private async Task FindMissingArtAsync(Game game, CatalogMatch match)
+    {
+        var token = _descriptionLifetime.Token;
+        var art = _prefs.ArtFor(game);
+        var needLogo = art.Logo.Length == 0;
+        var have = (art.Background.Length > 0 ? 1 : 0) + art.MoreBackgrounds.Count;
+        if (!needLogo && have >= MinimumBackgrounds) return;
         try
         {
-            var art = _prefs.ArtFor(game);
-            var found = await _catalog.SteamArtAsync(game.SteamId, DescriptionTitle(game, art), _descriptionLifetime.Token);
-            if (ArtSources.For(ArtUse.Logo, found).FirstOrDefault() is not { } logo) return;
-            var file = await TryDownload(logo.Url, _descriptionLifetime.Token);
-            if (file is null) return;
-            try { art.Logo = Core.Settings.Preferences.StoreImage(_paths.ArtFolder, game.Id, "logo", file); }
-            finally { File.Delete(file); }
+            var found = await _catalog.OtherPlatformArtAsync(match, match.Title, 4, token);
+            var changed = false;
+            if (needLogo && (await DownloadFirstAsync(ArtSources.ForSources(ArtUse.Logo, found), 1, token)).FirstOrDefault().File is { } logo)
+            {
+                try { art.Logo = Core.Settings.Preferences.StoreImage(_paths.ArtFolder, game.Id, "logo", logo); }
+                finally { File.Delete(logo); }
+                AppLog.Write($"Logo da un'altra piattaforma: {game.Id}");
+                changed = true;
+            }
+            if (have < MinimumBackgrounds)
+            {
+                var more = await DownloadFirstAsync(ArtSources.ForSources(ArtUse.Background, found), WantedBackgrounds - have, token);
+                var added = new List<string>();
+                foreach (var (_, file) in more)
+                {
+                    try
+                    {
+                        var path = Core.Settings.Preferences.StoreImage(_paths.ArtFolder, game.Id,
+                            "background" + (art.MoreBackgrounds.Count + added.Count + 2), file!);
+                        // The main background first, the others follow it on the home.
+                        if (art.Background.Length == 0) art.Background = path;
+                        else added.Add(path);
+                        changed = true;
+                    }
+                    finally { File.Delete(file!); }
+                }
+                art.MoreBackgrounds = [.. art.MoreBackgrounds, .. added];
+            }
+            if (!changed) return;
             Save();
-            AppLog.Write($"Logo da Steam: {game.Id}");
             UpdateCards();
             if (SelectedGame?.Id == game.Id && !_heroShowsAction) RefreshHero(fetch: false);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
         {
-            AppLog.Write($"Logo da Steam: {ex.Message}");
+            AppLog.Write($"Immagini da altre piattaforme: {ex.Message}");
         }
     }
 
@@ -852,9 +988,9 @@ public sealed partial class MainWindow
         art.Banner = Store(files.Banner, "banner");
         art.MoreBackgrounds = [.. files.More.Select((file, index) => Store(file, "background" + (index + 2))).Where(path => path.Length > 0)];
         art.Info = entry.Info;
-        if (art.Logo.Length == 0) _ = FindStoreLogoAsync(game);
-        art.CardUrl = art.Card.Length > 0 ? entry.Cover?.AbsoluteUri ?? "" : "";
-        art.CoverAspect = art.Card.Length > 0 ? entry.CoverAspect : 0;
+        _ = FindMissingArtAsync(game, match);
+        art.CardUrl = art.Card.Length > 0 ? files.CardUrl ?? "" : "";
+        art.CoverAspect = art.Card.Length > 0 ? (files.CardAspect > 0 ? files.CardAspect : entry.CoverAspect) : 0;
         art.HasCatalogMedia = true;
         art.MediaVersion = Artwork.CurrentMediaVersion;
         art.Description = entry.Description;

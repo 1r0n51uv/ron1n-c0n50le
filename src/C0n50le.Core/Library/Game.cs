@@ -102,6 +102,20 @@ public sealed class Artwork
     /// <summary>The catalog's facts for the badges under the title.</summary>
     public Catalog.GameInfo Info { get; set; } = new();
 
+    /// <summary>The background shown first; empty means a random one each time.</summary>
+    public string StartBackground { get; set; } = "";
+
+    /// <summary>
+    /// The order the backgrounds take turns in: the starting one first (the chosen one, else a random one), then
+    /// the others in random order.
+    /// </summary>
+    public static List<string> BackgroundOrder(IReadOnlyList<string> all, string start, Random random)
+    {
+        if (all.Count == 0) return [];
+        var first = all.Contains(start) ? start : all[random.Next(all.Count)];
+        return [first, .. all.Where(path => path != first).OrderBy(_ => random.Next())];
+    }
+
     /// <summary>The backgrounds to show: the chosen ones still on disk, else the catalog's.</summary>
     public IReadOnlyList<string> BackgroundsToShow(Func<string, bool> exists)
     {
@@ -116,6 +130,32 @@ public sealed class Artwork
 
     // 3: more backgrounds in turn and the facts for the badges. 4: the cover's address.
     public const int CurrentMediaVersion = 4;
+
+    /// <summary>
+    /// Forgets everything that came from the catalogs and stores (the match, the pictures, the texts, the facts) so the
+    /// game is looked up again from scratch, as if it had just been added. What the user chose by hand (the card picture,
+    /// the logo and the backgrounds picked in the detail page, where the description comes from) stays, unless
+    /// <paramref name="includeChosen"/> says to forget those too.
+    /// </summary>
+    public void ResetCatalog(bool includeChosen = false)
+    {
+        if (includeChosen)
+        {
+            CardImage = LogoImage = StartBackground = "";
+            Backgrounds = [];
+            DescriptionSource = DescriptionSources.Automatic;
+        }
+        Description = "";
+        Descriptions = [];
+        Card = CardUrl = Background = Logo = Banner = "";
+        MoreBackgrounds = [];
+        Details = [];
+        Info = new();
+        CatalogId = CatalogTitle = CatalogUrl = "";
+        HasCatalogMedia = false;
+        CoverAspect = 0;
+        MediaVersion = 0;
+    }
 
     [JsonIgnore]
     public bool NeedsMedia => !IsMatched || !HasCatalogMedia || MediaVersion < CurrentMediaVersion;
