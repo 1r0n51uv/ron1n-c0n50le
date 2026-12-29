@@ -37,16 +37,18 @@ public readonly record struct ReleaseVersion(Version Number, int Level, int Seri
 /// </summary>
 public static class ReleaseFeed
 {
-    public const string Repository = "1r0n51uv/c0n50le";
+    public const string Owner = "1r0n51uv";
+    /// <summary>The repository's number on GitHub: unlike its name, it never changes.</summary>
+    public const long RepositoryId = 1473443328;
     public const string SetupAsset = "C0n50le-Setup-x64.exe";
     /// <summary>The portable build: a zip of the app folder (WinUI cannot start from a single-file exe).</summary>
     public const string PortableAsset = "C0n50le-Portable-x64.zip";
 
-    public static string ReleasesUrl => $"https://api.github.com/repos/{Repository}/releases?per_page=20";
+    public static string ReleasesUrl => $"https://api.github.com/repositories/{RepositoryId}/releases?per_page=20";
 
     /// <summary>
     /// The newest release above <paramref name="current"/> that carries the asset with a sha256 digest, from this
-    /// repository's download URLs. Pre-releases count only with <paramref name="beta"/> on, or when the current build is
+    /// owner's download URLs (the repository was renamed once, and up to 0.4.0 that hid every update). Pre-releases count only with <paramref name="beta"/> on, or when the current build is
     /// itself a pre-release. Drafts never count.
     /// </summary>
     public static UpdateOffer? Pick(string releasesJson, string current, bool beta, bool installed)
@@ -72,7 +74,7 @@ public static class ReleaseFeed
                 if (!Regex.IsMatch(digest, "^sha256:[0-9a-fA-F]{64}$")) continue;
                 if (!Uri.TryCreate(Text(asset, "browser_download_url"), UriKind.Absolute, out var uri)
                     || uri.Scheme != "https" || uri.Host != "github.com"
-                    || !uri.AbsolutePath.StartsWith($"/{Repository}/releases/download/", StringComparison.OrdinalIgnoreCase)) continue;
+                    || !Regex.IsMatch(uri.AbsolutePath, $"^/{Owner}/[^/]+/releases/download/", RegexOptions.IgnoreCase)) continue;
                 best = new UpdateOffer(tag, uri, digest[7..]);
                 bestVersion = version;
             }

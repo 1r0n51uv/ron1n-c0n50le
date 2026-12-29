@@ -18,3 +18,9 @@ jobs:
         run: dotnet test tests/C0n50le.Tests/C0n50le.Tests.csproj -c Release
       - name: Build the app
         run: dotnet build src/C0n50le/C0n50le.csproj -c Release -r win-x64 -p:Platform=x64
+      - name: One instance at a time
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $exe = Get-ChildItem src/C0n50le/bin -Recurse -Filter C0n50le.exe | Select-Object -First 1
+          ./tests/SingleInstance.ps1 -App $exe.DirectoryName
