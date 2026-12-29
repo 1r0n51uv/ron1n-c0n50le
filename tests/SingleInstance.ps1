@@ -26,6 +26,15 @@ Start-Process $exe; Start-Sleep 8
 Check 'a second start' 1
 StopAll
 
+# Open for a while: with a tiny gen 0 the garbage collector passes at once as often as in an evening. A lock that
+# nothing keeps alive is lost this way, and the next start opens a second c0n50le.
+$env:DOTNET_GCgen0size = '0x10000'
+Start-Process $exe; Start-Sleep 30
+Remove-Item Env:DOTNET_GCgen0size
+Start-Process $exe; Start-Sleep 10
+Check 'a second start after many garbage collections' 1
+StopAll
+
 1..6 | ForEach-Object { Start-Process $exe }; Start-Sleep 20
 Check 'six starts at once' 1
 StopAll
