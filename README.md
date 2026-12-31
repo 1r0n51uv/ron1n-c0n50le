@@ -43,6 +43,7 @@ c0n50le porta la tua libreria PC in una home ispirata a tvOS. Scegli un gioco ne
 - **Screenshot e registrazioni.** Due combinazioni del controller salvano uno screenshot o un video dello schermo, anche durante una partita.
 - **Ore di gioco.** Ogni card mostra da quanto giochi a quel titolo. Il tempo si conta per i giochi avviati da c0n50le, finché restano aperti.
 - **Pannello di casa.** Con un webhook di Home Assistant, da impostare in Sistema → Widget, i giochi e le ore compaiono anche sul tablet di casa. Senza indirizzo non viene inviato nulla.
+- **Spegnimento da Home Assistant.** Un pulsante sul pannello di casa spegne il PC, dopo la conferma; dal PC si può annullare. Come configurarlo: [docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md).
 - **Batteria dei controller.** Un widget mostra la carica dei controller collegati.
 
 ### Descrizioni in italiano e inglese
