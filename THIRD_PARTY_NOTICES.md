@@ -17,6 +17,11 @@ Il file [LICENSE](LICENSE) contiene la licenza AGPL-3.0, che vale per tutto c0n5
 [Inter](https://rsms.me/inter/) 4.1 (`src/C0n50le/Assets/Fonts/InterVariable.ttf`), SIL Open Font License 1.1: la licenza è in
 `src/C0n50le/Assets/Fonts/Inter-OFL.txt`.
 
+## Icone
+
+L'icona di Home Assistant nell'app bar viene da [Material Design Icons](https://pictogrammers.com/library/mdi/)
+(`home-assistant`, Apache License 2.0). Home Assistant è un marchio dei rispettivi proprietari.
+
 ## Suoni
 
 | File | Origine | Licenza |

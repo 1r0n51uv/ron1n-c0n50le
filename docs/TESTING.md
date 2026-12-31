@@ -37,6 +37,10 @@ Sistema → Libreria → Cartella giochi → `tools/TestGames/library`.
 
 ## Altre prove
 
+- [ ] Home: logo, dettagli e descrizione partono all'altezza dei widget; una descrizione lunga riempie lo spazio fino alla
+      fila dei giochi e poi scorre. Ripetere con "Dimensione di logo e descrizione" a 80% e 130%.
+- [ ] Pannello di casa impostato: icona di Home Assistant azzurra nell'app bar; spento Home Assistant diventa grigia entro un
+      minuto o due; senza indirizzo non c'è.
 - [ ] Steam ed Epic installati: i giochi compaiono con il nome del negozio e partono dal launcher.
 - [ ] Due schermi: Sistema → Schermo → Schermo della home sposta la finestra.
 - [ ] Scala 80% e 150% a 1080p e 4K: niente testo tagliato.
