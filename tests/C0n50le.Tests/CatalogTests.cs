@@ -87,12 +87,13 @@ public sealed class CatalogTests
             new("FIFA 27", new Uri("https://gamesdb.launchbox-app.com/games/details/4"), "Windows")
         };
         Assert.Equal("Windows", LaunchBoxParser.PickAutomatic(twoPlatforms, "fifa-27")?.Platform);
-        var ambiguous = new List<CatalogMatch>
+        // Only on consoles: any release will do, its pictures and facts are the game's.
+        var consoles = new List<CatalogMatch>
         {
             new("Doom", new Uri("https://gamesdb.launchbox-app.com/games/details/5"), "Sony Playstation 5"),
             new("Doom", new Uri("https://gamesdb.launchbox-app.com/games/details/6"), "Xbox Series X")
         };
-        Assert.Null(LaunchBoxParser.PickAutomatic(ambiguous, "Doom"));
+        Assert.Equal("Sony Playstation 5", LaunchBoxParser.PickAutomatic(consoles, "Doom")?.Platform);
     }
 
     [Fact]
@@ -136,87 +137,6 @@ public sealed class ArtSourceTests
     }
 
     [Fact]
-    public void SteamGridDb_answers_become_candidates_without_adult_or_unknown_hosts()
-    {
-        const string logos = """
-            {"success":true,"data":[
-              {"id":1,"url":"https://cdn2.steamgriddb.com/logo/a.png","width":800,"height":300,"nsfw":false,"humor":false},
-              {"id":2,"url":"https://cdn2.steamgriddb.com/logo/b.png","width":900,"height":300,"nsfw":true,"humor":false},
-              {"id":3,"url":"https://cdn2.steamgriddb.com/logo/c.png","width":900,"height":300,"nsfw":false,"humor":true},
-              {"id":4,"url":"https://evil.example/logo/d.png","width":900,"height":300,"nsfw":false,"humor":false},
-              {"id":5,"url":"http://cdn2.steamgriddb.com/logo/e.png","width":900,"height":300,"nsfw":false,"humor":false},
-              {"id":6,"url":"https://cdn2.steamgriddb.com/logo/f.png","width":0,"height":300}]}
-            """;
-        var found = Core.Catalog.ArtSources.ParseSteamGridDb(logos, "Logo");
-        var logo = Assert.Single(found);
-        Assert.Equal("SteamGridDB", logo.Source);
-        Assert.Equal(800, logo.Width);
-        Assert.Empty(Core.Catalog.ArtSources.ParseSteamGridDb("not json", "Logo"));
-        Assert.Empty(Core.Catalog.ArtSources.ParseSteamGridDb("""{"success":false,"errors":["Unauthorized"]}""", "Logo"));
-        Assert.Empty(Core.Catalog.ArtSources.ParseSteamGridDb(null, "Logo"));
-    }
-
-    [Fact]
-    public void SteamGridDb_game_id_comes_from_a_search_or_a_lookup()
-    {
-        Assert.Equal(5254, Core.Catalog.ArtSources.ParseSteamGridDbGame("""{"success":true,"data":[{"id":5254,"name":"FC 27"},{"id":9}]}"""));
-        Assert.Equal(7, Core.Catalog.ArtSources.ParseSteamGridDbGame("""{"success":true,"data":{"id":7,"name":"Elden Ring"}}"""));
-        // A search only counts when a result has that very name: "fc 27" must not take "FC Mafioso".
-        const string loose = """{"success":true,"data":[{"id":1,"name":"FC Mafioso: Football Dynasty Manager"},{"id":2,"name":"Arcade FC"}]}""";
-        Assert.Null(Core.Catalog.ArtSources.ParseSteamGridDbGame(loose, "fc 27"));
-        Assert.Equal(2, Core.Catalog.ArtSources.ParseSteamGridDbGame(loose, "arcade-fc"));
-        Assert.Null(Core.Catalog.ArtSources.ParseSteamGridDbGame("""{"success":true,"data":[]}"""));
-        Assert.Null(Core.Catalog.ArtSources.ParseSteamGridDbGame("nope"));
-    }
-
-    [Fact]
-    public void Logos_prefer_launchbox_then_steamgriddb_then_steam_and_heroes_count_as_backgrounds()
-    {
-        var url = (string name) => new Uri("https://cdn2.steamgriddb.com/" + name);
-        var candidates = new List<Core.Catalog.ArtCandidate>
-        {
-            new(new Uri("https://shared.cloudflare.steamstatic.com/logo.png"), "Steam", "Library Logo", 1280, 720),
-            new(url("logo.png"), "SteamGridDB", "Logo", 1000, 400),
-            new(new Uri("https://images.launchbox-app.com/l.png"), "LaunchBox", "Clear Logo", 500, 200),
-            new(url("hero.jpg"), "SteamGridDB", "Hero", 1920, 620)
-        };
-        Assert.Equal(["LaunchBox", "SteamGridDB", "Steam"],
-            Core.Catalog.ArtSources.For(Core.Catalog.ArtUse.Logo, candidates).Select(candidate => candidate.Source));
-        Assert.Equal("Hero", Core.Catalog.ArtSources.For(Core.Catalog.ArtUse.Background, candidates).Single().Label);
-        Assert.True(Core.Catalog.ArtSources.IsAllowed(url("a.png")));
-        Assert.False(Core.Catalog.ArtSources.IsAllowed(new Uri("https://steamgriddb.com.evil.example/a.png")));
-    }
-
-    [Fact]
-    public void Sources_are_tried_in_order_and_sensible_sizes_come_first_within_one()
-    {
-        var sgdb = (string kind, string name, int width, int height) =>
-            new Core.Catalog.ArtCandidate(new Uri($"https://cdn2.steamgriddb.com/{kind}/{name}"), "SteamGridDB", char.ToUpper(kind[0]) + kind[1..], width, height);
-        var grid = new List<Core.Catalog.ArtCandidate>
-        {
-            sgdb("hero", "huge.png", 3840, 1240), sgdb("hero", "a.png", 1920, 620), sgdb("hero", "b.png", 1920, 620),
-            sgdb("grid", "wide.png", 920, 430), sgdb("logo", "giant.png", 5981, 920), sgdb("logo", "ok.png", 1000, 400)
-        };
-        var steam = Core.Catalog.ArtSources.ParseSteam(1245620, null);
-
-        var backgrounds = Core.Catalog.ArtSources.ForSources(Core.Catalog.ArtUse.Background, grid, steam);
-        Assert.Equal(["SteamGridDB", "SteamGridDB", "SteamGridDB"], backgrounds.Take(3).Select(candidate => candidate.Source));
-        Assert.EndsWith("huge.png", backgrounds[2].Url.AbsolutePath);
-        Assert.Equal("Steam", backgrounds[3].Source);
-
-        // A card is the wide grid, then Steam's header: never a hero, and never the tall library capsule.
-        var cards = Core.Catalog.ArtSources.ForSources(Core.Catalog.ArtUse.Card, grid, steam);
-        Assert.EndsWith("wide.png", cards[0].Url.AbsolutePath);
-        Assert.DoesNotContain(cards, candidate => candidate.Label is "Hero" or "Library Hero" or "Library Capsule");
-        Assert.Equal("Header", cards.First(candidate => candidate.Source == "Steam").Label);
-
-        var logos = Core.Catalog.ArtSources.ForSources(Core.Catalog.ArtUse.Logo, grid, steam);
-        Assert.EndsWith("ok.png", logos[0].Url.AbsolutePath);
-        Assert.EndsWith("giant.png", logos[1].Url.AbsolutePath);
-        Assert.Equal("Steam", logos[2].Source);
-    }
-
-    [Fact]
     public void Gallery_pictures_keep_their_type_and_size()
     {
         const string html = """
@@ -227,8 +147,8 @@ public sealed class ArtSourceTests
             """;
         var all = Core.Catalog.ArtSources.ParseLaunchBoxGallery(html);
         Assert.Equal(["Fanart - Background", "Clear Logo", "Steam Banner"], all.Select(candidate => candidate.Label));
-        Assert.Equal(["Steam Banner", "Fanart - Background"],
-            Core.Catalog.ArtSources.For(Core.Catalog.ArtUse.Card, all).Select(candidate => candidate.Label));
+        Assert.Equal(["Clear Logo"],
+            Core.Catalog.ArtSources.For(Core.Catalog.ArtUse.Logo, all).Select(candidate => candidate.Label));
         Assert.Equal(["Fanart - Background"],
             Core.Catalog.ArtSources.For(Core.Catalog.ArtUse.Background, all).Select(candidate => candidate.Label));
     }
@@ -282,24 +202,72 @@ public sealed class ArtSourceTests
     }
 
     [Fact]
-    public void Steam_art_lists_library_pictures_and_screenshots()
+    public void Backgrounds_are_the_catalogs_still_on_disk()
     {
-        const string json = """{"620":{"success":true,"data":{"screenshots":[{"id":0,"path_full":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/ss_1.jpg"},{"path_full":"https://evil.example/x.jpg"}]}}}""";
-        var art = Core.Catalog.ArtSources.ParseSteam(620, json);
-        Assert.Contains(art, candidate => candidate.Label == "Library Hero");
-        Assert.Single(art, candidate => candidate.Label == "Screenshot");
-        var backgrounds = Core.Catalog.ArtSources.For(Core.Catalog.ArtUse.Background, art);
-        Assert.Equal("Library Hero", backgrounds[0].Label);
-        Assert.DoesNotContain(backgrounds, candidate => candidate.Label is "Header" or "Library Capsule");
-        Assert.False(Core.Catalog.ArtSources.IsAllowed(new Uri("http://shared.akamai.steamstatic.com/x.jpg")));
+        var art = new Core.Library.Artwork { Background = "a", MoreBackgrounds = ["gone", "b"], HasCatalogMedia = true };
+        Assert.Equal(["a", "b"], art.BackgroundsToShow(path => path != "gone"));
+        Assert.Equal(["b"], art.BackgroundsToShow(path => path == "b"));
+        Assert.Empty(new Core.Library.Artwork { Background = "a" }.BackgroundsToShow(_ => true));
+    }
+}
+
+public sealed class GameCatalogTests
+{
+    private const string Search = """
+        <a href="/games/details/1-fc"><h3>FC 27</h3><p>Windows</p></a>
+        <a href="/games/details/2-fc"><h3>FC 27</h3><p>Nintendo Switch</p></a>
+        <a href="/games/details/3-other"><h3>FC 27 Ultimate</h3><p>Nintendo Switch</p></a>
+        """;
+
+    private static string Picture(string name, string kind) =>
+        $"""<a href="https://images.launchbox-app.com/{name}" data-title="FC 27 - {kind} Image" data-footer="1920 x 1080 PNG">x</a>""";
+
+    [Fact]
+    public async Task What_a_release_lacks_comes_from_the_same_title_on_another_platform()
+    {
+        var site = new Site(uri => uri.AbsolutePath switch
+        {
+            "/games/details/1-fc" => """<meta name="description" content="English text.">""",
+            "/games/images/1-fc" => Picture("shot.png", "Screenshot - Gameplay"),
+            "/games/images/2-fc" => Picture("logo.png", "Clear Logo") + Picture("fan.png", "Fanart - Background"),
+            var path when path.StartsWith("/games/results/") => Search,
+            _ => null
+        });
+        var catalog = new GameCatalog(new HttpClient(site)) { Spacing = TimeSpan.Zero };
+        var match = LaunchBoxParser.PickAutomatic(await catalog.SearchAsync("fc 27"), "fc 27")!;
+        var entry = await catalog.GetAsync(match, "en-US");
+        Assert.EndsWith("/logo.png", entry.Logo!.AbsolutePath);
+        Assert.Equal(["/shot.png", "/fan.png"], entry.Backgrounds.Select(uri => uri.AbsolutePath));
+        Assert.Equal("English text.", entry.Text.Text);
+        Assert.Equal("LaunchBox", entry.Text.SourceName);
+        Assert.DoesNotContain(site.Urls, uri => uri.AbsolutePath.Contains("/3-"));
+        // English needs no store.
+        Assert.All(site.Urls, uri => Assert.Equal("gamesdb.launchbox-app.com", uri.Host));
     }
 
     [Fact]
-    public void Chosen_backgrounds_win_over_the_catalog_one()
+    public async Task A_refusal_for_too_many_requests_is_waited_out()
     {
-        var art = new Core.Library.Artwork { Background = "bg", HasCatalogMedia = true, Backgrounds = ["a", "gone", "b"] };
-        Assert.Equal(["a", "b"], art.BackgroundsToShow(path => path != "gone"));
-        art.Backgrounds = [];
-        Assert.Equal(["bg"], art.BackgroundsToShow(_ => true));
+        var refusals = 2;
+        var site = new Site(_ => refusals-- > 0 ? "429" : Search);
+        var catalog = new GameCatalog(new HttpClient(site)) { Spacing = TimeSpan.Zero, Pause = TimeSpan.FromMilliseconds(1) };
+        Assert.Single(await catalog.SearchAsync("FC 27 Ultimate"), match => match.Title == "FC 27 Ultimate");
+        Assert.Equal(3, site.Urls.Count);
+
+        refusals = int.MaxValue;
+        await Assert.ThrowsAsync<HttpRequestException>(() => catalog.SearchAsync("FC 27"));
+    }
+
+    private sealed class Site(Func<Uri, string?> page) : HttpMessageHandler
+    {
+        public List<Uri> Urls { get; } = [];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Urls.Add(request.RequestUri!);
+            var text = page(request.RequestUri!);
+            return Task.FromResult(text is null ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+                : text == "429" ? new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests)
+                : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(text) });
+        }
     }
 }

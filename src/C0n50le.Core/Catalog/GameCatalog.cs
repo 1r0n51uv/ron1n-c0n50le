@@ -1,102 +1,116 @@
 namespace C0n50le.Core.Catalog;
 
-/// <summary>Searches the LaunchBox Games Database and downloads covers and backgrounds.</summary>
+/// <summary>
+/// The one source of what the home knows about a game: the LaunchBox Games Database, by title, for its logo, pictures and
+/// facts; the text is the publisher's own Italian one when there is one (see <see cref="DescriptionFinder"/>).
+/// </summary>
 public sealed class GameCatalog
 {
+    /// <summary>How many background pictures a game should have: with fewer, its other platforms are looked at too.</summary>
+    private const int WantedBackgrounds = 5;
     private const int MaximumImageBytes = 10 * 1024 * 1024;
     private readonly HttpClient _client;
+    private readonly DescriptionFinder _descriptions;
+
+    public GameCatalog(HttpClient client)
+    {
+        _client = client;
+        _descriptions = new DescriptionFinder(client);
+    }
 
     public GameCatalog(string version)
+        : this(new HttpClient(new HttpClientHandler { UseCookies = false }) { Timeout = TimeSpan.FromSeconds(8) })
     {
-        _client = new HttpClient(new HttpClientHandler { UseCookies = false }) { Timeout = TimeSpan.FromSeconds(8) };
         _client.DefaultRequestHeaders.UserAgent.ParseAdd($"c0n50le/{version} (+https://github.com/1r0n51uv/ron1n-c0n50le)");
     }
 
     public async Task<List<CatalogMatch>> SearchAsync(string title, CancellationToken token = default)
     {
         if (string.IsNullOrWhiteSpace(title)) return [];
-        var html = await _client.GetStringAsync(new Uri(LaunchBoxParser.Site, "/games/results/" + Uri.EscapeDataString(title.Trim())), token);
+        var html = await PageAsync(new Uri(LaunchBoxParser.Site, "/games/results/" + Uri.EscapeDataString(title.Trim())), token);
         var normalized = LaunchBoxParser.Normalize(title);
         return LaunchBoxParser.Collapse(LaunchBoxParser.ParseSearch(html))
             .OrderByDescending(match => LaunchBoxParser.Normalize(match.Title) == normalized).ToList();
     }
 
     /// <summary>
-    /// The pictures of the same title on the other platforms, for when the matched release has none (a game with no
-    /// logo for Windows may have one for Switch). At most <paramref name="pages"/> other releases are looked at.
+    /// Everything about a matched title. The logo and the backgrounds its own page lacks come from the same title on the
+    /// other platforms (FC 27 has no logo for Windows but has one for Switch).
     /// </summary>
-    public async Task<List<ArtCandidate>> OtherPlatformArtAsync(CatalogMatch match, string title, int pages = 4, CancellationToken token = default)
-    {
-        if (string.IsNullOrWhiteSpace(title)) return [];
-        var html = await _client.GetStringAsync(new Uri(LaunchBoxParser.Site, "/games/results/" + Uri.EscapeDataString(title.Trim())), token);
-        var found = new List<ArtCandidate>();
-        foreach (var other in LaunchBoxParser.OtherPlatforms(LaunchBoxParser.ParseSearch(html), match.Title, match.Id).Take(pages))
-        {
-            try { found.AddRange(await GalleryAsync(other.Page, token)); }
-            catch (HttpRequestException) { }
-        }
-        return found;
-    }
-
-    /// <summary>
-    /// A game's logos and heroes from SteamGridDB (its Steam app id if it has one, else the best match of the title).
-    /// Needs the user's own API key; with none, nothing is asked and nothing is sent.
-    /// </summary>
-    public async Task<List<ArtCandidate>> SteamGridDbArtAsync(string key, uint? steamId, string title, CancellationToken token = default)
-    {
-        if (string.IsNullOrWhiteSpace(key) || (steamId is null && string.IsNullOrWhiteSpace(title))) return [];
-        const string api = "https://www.steamgriddb.com/api/v2/";
-        async Task<string?> Get(string path)
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, api + path);
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key.Trim());
-            using var response = await _client.SendAsync(request, token);
-            // A refused key or a missing game is "nothing found", never an error to show.
-            return response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync(token) : null;
-        }
-        var id = steamId is { } app ? ArtSources.ParseSteamGridDbGame(await Get($"games/steam/{app}")) : null;
-        if (id is null && !string.IsNullOrWhiteSpace(title))
-            id = ArtSources.ParseSteamGridDbGame(await Get("search/autocomplete/" + Uri.EscapeDataString(title.Trim())), title);
-        if (id is not { } game) return [];
-        // Still pictures only. The grids are asked in the two wide sizes (Steam's 920x430 and 460x215): without that
-        // filter almost all of them are the tall 600x900 ones, which a wide card shows badly.
-        const string filter = "nsfw=false&humor=false&types=static";
-        var logos = Get($"logos/game/{game}?{filter}");
-        var heroes = Get($"heroes/game/{game}?{filter}");
-        var grids = Get($"grids/game/{game}?dimensions=460x215,920x430&{filter}");
-        await Task.WhenAll(logos, heroes, grids);
-        return [.. ArtSources.ParseSteamGridDb(await logos, "Logo"), .. ArtSources.ParseSteamGridDb(await heroes, "Hero"),
-            .. ArtSources.ParseSteamGridDb(await grids, "Grid")];
-    }
-
-    /// <summary>Every picture in the LaunchBox gallery of an assigned title.</summary>
-    public async Task<List<ArtCandidate>> GalleryAsync(Uri page, CancellationToken token = default)
-    {
-        if (!LaunchBoxParser.IsDetailsPage(page)) return [];
-        var gallery = new Uri(LaunchBoxParser.Site, "/games/images/" + page.Segments[^1]);
-        return ArtSources.ParseLaunchBoxGallery(await _client.GetStringAsync(gallery, token));
-    }
-
-    /// <summary>The Steam store art of the game: its own app id, else the store app whose name is the title.</summary>
-    public async Task<List<ArtCandidate>> SteamArtAsync(uint? appId, string title, CancellationToken token = default)
-    {
-        appId ??= DescriptionParser.ParseSteamSearch(await _client.GetStringAsync(
-            $"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(title)}&l=english&cc=US", token), title);
-        if (appId is not { } id) return [];
-        string? details = null;
-        try { details = await _client.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={id}&filters=screenshots", token); }
-        catch (HttpRequestException) { }
-        return ArtSources.ParseSteam(id, details);
-    }
-
-    public async Task<CatalogEntry> GetAsync(CatalogMatch match, string language, CancellationToken token = default)
+    public async Task<CatalogEntry> GetAsync(CatalogMatch match, string language, uint? steamId = null, CancellationToken token = default)
     {
         if (!LaunchBoxParser.IsDetailsPage(match.Page)) throw new ArgumentException("Not a LaunchBox page.", nameof(match));
-        var gallery = new Uri(LaunchBoxParser.Site, "/games/images/" + match.Page.Segments[^1]);
-        var details = _client.GetStringAsync(match.Page, token);
-        var images = _client.GetStringAsync(gallery, token);
-        await Task.WhenAll(details, images);
-        return LaunchBoxParser.ParseEntry(await details, await images, language);
+        var details = await PageAsync(match.Page, token);
+        var entry = LaunchBoxParser.ParseEntry(details, await PageAsync(GalleryOf(match.Page), token), language);
+        var text = DescribeAsync(match.Title, entry.Info, entry.Description, match.Page, steamId, language, token);
+        var completed = entry.Logo is null || entry.Backgrounds.Count() < WantedBackgrounds ? await CompleteAsync(match, entry, token) : entry;
+        return completed with { Text = await text };
+    }
+
+    /// <summary>The text for a language: the official Italian one, else LaunchBox's English.</summary>
+    public async Task<LocalizedDescription> DescribeAsync(string title, GameInfo info, string english, Uri page, uint? steamId,
+        string language, CancellationToken token = default)
+    {
+        var official = await _descriptions.FindAsync(title, info, steamId, language, token);
+        return official.Text.Length > 0 ? official : new(english, page.AbsoluteUri, "LaunchBox") { Complete = official.Complete };
+    }
+
+    private readonly SemaphoreSlim _turn = new(1, 1);
+    private DateTimeOffset _next;
+
+    /// <summary>
+    /// A LaunchBox page, one at a time and never in a burst: the site refuses for a while whoever asks too much at once,
+    /// as a whole library being looked up does. When it does refuse, it is asked again after the pause it wants.
+    /// </summary>
+    private async Task<string> PageAsync(Uri uri, CancellationToken token)
+    {
+        await _turn.WaitAsync(token);
+        try
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                if (_next - DateTimeOffset.UtcNow is { Ticks: > 0 } wait) await Task.Delay(wait, token);
+                using var response = await _client.GetAsync(uri, token);
+                _next = DateTimeOffset.UtcNow + Spacing;
+                if (response.StatusCode != System.Net.HttpStatusCode.TooManyRequests || attempt == Attempts)
+                {
+                    response.EnsureSuccessStatusCode();
+                    return await response.Content.ReadAsStringAsync(token);
+                }
+                var pause = response.Headers.RetryAfter?.Delta ?? Pause * attempt;
+                _next = DateTimeOffset.UtcNow + (pause < LongestPause ? pause : LongestPause);
+            }
+        }
+        finally { _turn.Release(); }
+    }
+
+    private const int Attempts = 4;
+    private static readonly TimeSpan LongestPause = TimeSpan.FromMinutes(1);
+
+    /// <summary>The time between two pages, and the first pause after a refusal (settable for the tests).</summary>
+    internal TimeSpan Spacing { get; init; } = TimeSpan.FromMilliseconds(400);
+    internal TimeSpan Pause { get; init; } = TimeSpan.FromSeconds(15);
+
+    private static Uri GalleryOf(Uri page) => new(LaunchBoxParser.Site, "/games/images/" + page.Segments[^1]);
+
+    private async Task<CatalogEntry> CompleteAsync(CatalogMatch match, CatalogEntry entry, CancellationToken token, int pages = 4)
+    {
+        var found = new List<ArtCandidate>();
+        try
+        {
+            var html = await PageAsync(new Uri(LaunchBoxParser.Site, "/games/results/" + Uri.EscapeDataString(match.Title)), token);
+            foreach (var other in LaunchBoxParser.OtherPlatforms(LaunchBoxParser.ParseSearch(html), match.Title, match.Id).Take(pages))
+                found.AddRange(ArtSources.ParseLaunchBoxGallery(await PageAsync(GalleryOf(other.Page), token)));
+        }
+        // The title's own page is enough to go on.
+        catch (Exception ex) when (!token.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException) { }
+        var backgrounds = entry.Backgrounds.Concat(ArtSources.For(ArtUse.Background, found).Select(picture => picture.Url))
+            .Distinct().Take(WantedBackgrounds).ToArray();
+        return entry with
+        {
+            Logo = entry.Logo ?? ArtSources.For(ArtUse.Logo, found).FirstOrDefault()?.Url,
+            Background = backgrounds.FirstOrDefault(), MoreBackgrounds = [.. backgrounds.Skip(1)]
+        };
     }
 
     /// <summary>Downloads a picture to a temporary file, or null when it isn't an allowed, reasonably sized image.</summary>

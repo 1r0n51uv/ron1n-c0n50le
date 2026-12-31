@@ -19,6 +19,10 @@ public sealed record CatalogEntry(string Description, Uri? Cover, Uri? Backgroun
 {
     /// <summary>More wide pictures (fanart, gameplay), shown in turn behind the home after the main one.</summary>
     public Uri[] MoreBackgrounds { get; init; } = [];
+    /// <summary>The main wide picture and the ones after it.</summary>
+    public IEnumerable<Uri> Backgrounds => Background is null ? MoreBackgrounds : MoreBackgrounds.Prepend(Background);
+    /// <summary>The text to show, in the language asked for.</summary>
+    public LocalizedDescription Text { get; init; } = new();
     /// <summary>The facts the home shows as badges: genre, year, developer, age rating, players, platform.</summary>
     public GameInfo Info { get; init; } = new();
 }
@@ -161,16 +165,14 @@ public static class LaunchBoxParser
     }
 
     /// <summary>
-    /// The match to apply by itself: the only result with exactly that title, preferring the Windows one when the
-    /// title exists on several platforms. Null when it isn't clear: the user picks in "Search for another title".
+    /// The match to apply by itself: the result with exactly that title, on Windows when it is there, else on the first
+    /// platform of the search. Null when no result has the title: the user picks one in the detail page.
     /// </summary>
     public static CatalogMatch? PickAutomatic(IEnumerable<CatalogMatch> found, string title)
     {
         var normalized = Normalize(title);
         var same = found.Where(result => Normalize(result.Title) == normalized).ToList();
-        var windows = same.Where(result => string.Equals(result.Platform, "Windows", StringComparison.OrdinalIgnoreCase)).ToList();
-        if (windows.Count == 1) return windows[0];
-        return same.Count == 1 ? same[0] : null;
+        return same.Find(result => string.Equals(result.Platform, "Windows", StringComparison.OrdinalIgnoreCase)) ?? same.FirstOrDefault();
     }
 
     private static string Genres(string genres, string language) => string.Join(", ", genres

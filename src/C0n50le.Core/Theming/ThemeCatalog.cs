@@ -17,7 +17,7 @@ public enum GlassDepth
     Subtle = 1,
     Medium = 2,
     Deep = 3,
-    /// <summary>Real liquid glass (LiquidGlassWinUI): refraction, dispersion and glare over the live backdrop.</summary>
+    /// <summary>Real liquid glass (LiquidGlassWinUI): refraction and dispersion over the live backdrop.</summary>
     Liquid = 4,
     // 5 and 6 were two more liquid levels for a while: they read back as Liquid (see NormalizeGlass).
     /// <summary>Beyond Deep: the most see-through acrylic, the artwork almost bare under a thin tint.</summary>
@@ -27,16 +27,16 @@ public enum GlassDepth
 /// <summary>The numbers handed to the liquid glass shader for one level (see GlassSurface).</summary>
 public sealed record LiquidPreset(
     double Blur, double Thickness, double Refraction, double Dispersion, double DispersionRange,
-    double Glare, double GlareOpposite, double Bloom, double Saturation, double Tint, double Brightness)
+    double Bloom, double Saturation, double Tint, double Brightness)
 {
     /// <summary>The liquid glass, dark or light: the tint keeps the text readable over bright artwork.</summary>
     // Blur is a radius in pixels; Bloom is how much of the sharp backdrop comes back (0 = fully frosted, 1 = sharp).
     public static LiquidPreset For(bool dark) =>
-        new(9, 30, 1.8, 7, 0.6, 65, 50, 0.12, 1.18, dark ? 0.2 : 0.18, dark ? -0.03 : 0.02);
+        new(9, 30, 1.8, 7, 0.6, 0.12, 1.18, dark ? 0.2 : 0.18, dark ? -0.03 : 0.02);
 
     /// <summary>
     /// The same level for a popup (menu, alert, notice): what is behind must not compete with its text, so it is always
-    /// well frosted and a little more tinted, while the refraction and glare of the level stay.
+    /// well frosted and a little more tinted, while the refraction of the level stays.
     /// </summary>
     public LiquidPreset ForPopup() => this with
     {
@@ -70,8 +70,10 @@ public sealed record ThemeTokens
     /// <summary>The dim behind an alert.</summary>
     public required Argb Scrim { get; init; }
     public required Argb Separator { get; init; }
-    /// <summary>How strong the glass rim and sheen are, 0 (off) to 1 (deep).</summary>
+    /// <summary>How strong the glass sheen is, 0 (off) to 1 (deep).</summary>
     public double Sheen { get; init; }
+    /// <summary>How strong the lit rim is: like the sheen, but the liquid glass has no light border at all.</summary>
+    public double Rim => IsLiquid ? 0 : Sheen;
     /// <summary>Tint opacity of the glass: how much of the material colour covers the blur.</summary>
     public double TintOpacity { get; init; } = 1;
     public bool IsLight => Appearance == Appearance.Light;
@@ -118,7 +120,7 @@ public static class ThemeCatalog
         GlassDepth.Off => 0,
         GlassDepth.Subtle => 0.35,
         GlassDepth.Medium => 0.6,
-        // The liquid shader draws its own glare and rim: only a hint of sheen on top.
+        // The liquid glass bends what is behind it: only a hint of sheen on top.
         GlassDepth.Liquid => 0.3,
         _ => 1
     };

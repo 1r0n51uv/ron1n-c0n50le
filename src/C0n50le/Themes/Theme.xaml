@@ -56,11 +56,12 @@
         <GradientStop Color="#8C0F0F10" Offset="0"/>
         <GradientStop Color="#000F0F10" Offset="1"/>
     </LinearGradientBrush>
-    <LinearGradientBrush x:Key="ShelfSideBrush" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#B30F0F10" Offset="0"/>
-        <GradientStop Color="#4D0F0F10" Offset="0.45"/>
-        <GradientStop Color="#000F0F10" Offset="0.75"/>
-    </LinearGradientBrush>
+    <!-- Under the logo and the description, so they read on a bright picture too. -->
+    <RadialGradientBrush x:Key="HeroShadeBrush" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+        <GradientStop Color="#8C0F0F10" Offset="0"/>
+        <GradientStop Color="#550F0F10" Offset="0.5"/>
+        <GradientStop Color="#000F0F10" Offset="1"/>
+    </RadialGradientBrush>
     <RadialGradientBrush x:Key="AmbientBrush" Center="0.5,0.9" GradientOrigin="0.5,0.9" RadiusX="0.9" RadiusY="0.8">
         <GradientStop Color="#40343434" Offset="0"/>
         <GradientStop Color="#000F0F10" Offset="1"/>

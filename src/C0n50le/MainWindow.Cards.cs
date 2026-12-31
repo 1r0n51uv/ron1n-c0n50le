@@ -198,8 +198,7 @@ public sealed partial class MainWindow
         AlertBody.Text = body;
         AlertBody.Visibility = body.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         AlertContent.Content = content;
-        AlertPanel.Width = _nextAlertWidth > 0 ? _nextAlertWidth : content is null ? 560 : 760;
-        _nextAlertWidth = 0;
+        AlertPanel.Width = content is null ? 560 : 760;
         AlertButtons.Children.Clear();
         var completion = _alert = new TaskCompletionSource<int>();
         var tones = _nextAlertTones;
@@ -383,8 +382,8 @@ public sealed partial class MainWindow
             previewLabel.Text = Strings.Get("LoadingPreview");
             try
             {
-                var entry = await _catalog.GetAsync(match, Strings.Language, request.Token);
-                var files = await DownloadAllAsync(game, match, entry, request.Token);
+                var entry = await _catalog.GetAsync(match, Strings.Language, game.SteamId, request.Token);
+                var files = await DownloadAllAsync(entry, request.Token);
                 if (request.IsCancellationRequested) { files.Dispose(); return; }
                 chosen = (match, entry, files);
                 previewBackground.Source = LoadImage(files.Background ?? files.Banner ?? files.Cover, 900);

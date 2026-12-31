@@ -45,6 +45,9 @@ public sealed class ThemeTests
             Assert.True(liquid.ForPopup().Bloom == 0 && liquid.ForPopup().Blur >= liquid.Blur);
         }
         Assert.Single(ThemeCatalog.Depths.Where(ThemeCatalog.IsLiquid));
+        // No light border on the liquid glass; the classic glass keeps its rim.
+        Assert.All(ThemeCatalog.Ids, id => Assert.Equal(0, ThemeCatalog.Get(id, GlassDepth.Liquid).Rim));
+        Assert.True(ThemeCatalog.Dark(GlassDepth.Medium).Rim > 0);
         Assert.Equal(GlassDepth.Liquid, ThemeCatalog.NormalizeGlass(5));
         Assert.Equal(GlassDepth.Liquid, ThemeCatalog.NormalizeGlass(6));
         Assert.Equal(GlassDepth.Clear, ThemeCatalog.NormalizeGlass(7));

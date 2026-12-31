@@ -25,6 +25,31 @@ public static class Updater
         return ReleaseFeed.Pick(json, CurrentVersion, beta, installed);
     }
 
+    /// <summary>
+    /// Deletes the download folders of past updates (about 60 MB each), which nothing removed. Only those older than
+    /// ten minutes: a portable swap that has just started still runs its script from its folder.
+    /// </summary>
+    public static void CleanUp()
+    {
+        foreach (var root in new[] { Path.GetTempPath(), AppPaths.ExecutableDirectory })
+        {
+            try
+            {
+                foreach (var folder in new DirectoryInfo(root).EnumerateDirectories(".c0n50le-update-*"))
+                {
+                    if (DateTime.UtcNow - folder.CreationTimeUtc < TimeSpan.FromMinutes(10)) continue;
+                    try
+                    {
+                        folder.Delete(recursive: true);
+                        AppLog.Write($"Aggiornamento: rimossa la cartella {folder.Name}");
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
     public static async Task InstallAsync(UpdateOffer update, bool installed)
     {
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Unknown app path.");

@@ -8,7 +8,7 @@ namespace C0n50le.Ui;
 
 /// <summary>
 /// The material under a glass panel (app bar, dock, menus, alerts, widgets). Normally the shared acrylic MaterialBrush;
-/// with the "Liquid" glass it is a LiquidGlassBrush of its own (refraction, dispersion, glare over the live backdrop),
+/// with the "Liquid" glass it is a LiquidGlassBrush of its own (refraction and dispersion over the live backdrop),
 /// shaped to the panel's corners. If the liquid effect can't start on this PC, every panel goes back to acrylic.
 /// </summary>
 public sealed class GlassSurface : Grid
@@ -72,9 +72,10 @@ public sealed class GlassSurface : Grid
             RefFactor = preset.Refraction,
             RefDispersion = preset.Dispersion,
             DispersionRange = preset.DispersionRange,
-            GlareFactor = preset.Glare,
-            GlareOppositeFactor = preset.GlareOpposite,
-            GlareAngle = -45,
+            // No light along the edge: neither the glare streaks nor the Fresnel band.
+            GlareFactor = 0,
+            GlareOppositeFactor = 0,
+            RefFresnelFactor = 0,
             BloomAmount = preset.Bloom,
             Saturation = preset.Saturation,
             // A dark (or light) tint keeps white (or black) text readable over bright artwork.

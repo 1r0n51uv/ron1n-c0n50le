@@ -33,7 +33,7 @@ Misure prese dal file Figma (1920×1080):
 | Focus | piattaforma bianca al 90%, testo nero, ingrandimento | pulsanti, righe e voci di menu cambiano solo sfondo; crescono (+5%) testo e icone, ciascuno dal proprio bordo esterno, così niente esce dalla riga; le card crescono del 22% (250×150 → 306×184) con ombra e luce speculare |
 | Card | 250×150, angoli 30 | artwork del gioco con il suo logo trasparente sopra, come un'icona di Apple TV; altrimenti banner, copertina o nome |
 | Dock | piattaforma 1820×230, angoli 60 | in basso, con tutti i giochi (i più recenti prima), poi Aggiungi e Sistema; scorre di lato |
-| Top shelf / pagina prodotto | artwork, logo, metadati 29, descrizione 29 | artwork a schermo intero del gioco a fuoco, logo (o titolo 76), dettagli e descrizione; su Aggiungi e Sistema mostra cosa fanno |
+| Top shelf / pagina prodotto | artwork, logo, metadati 29, descrizione 29 | (metadati e descrizione a 26, logo più grande) artwork a schermo intero del gioco a fuoco, logo (o titolo 76), dettagli e descrizione; su Aggiungi e Sistema mostra cosa fanno |
 | Menu contestuale | 440 di larghezza, angoli 30, voci 70, divisori | pannello arrotondato senza bordi visibili; le voci lo riempiono da bordo a bordo: la prima prende gli angoli superiori, l'ultima quelli inferiori, quelle in mezzo sono rettangoli; tra i gruppi una fascia tenue |
 | Avviso | 504, angoli 48, pulsanti 66 impilati, sfondo scurito | conferme, aggiunta e modifica di un gioco, ricerca della copertina con anteprima, aggiornamenti, tour |
 | Impostazioni | sidebar con voci 72 (angoli 16), icona in un cerchio da 44 | sidebar a sinistra, righe nome/valore a destra, valori come testo ("Attivo"), descrizione della riga a fuoco in basso; niente switch |
