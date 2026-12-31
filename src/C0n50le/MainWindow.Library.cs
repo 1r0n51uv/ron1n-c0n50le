@@ -35,7 +35,7 @@ public sealed partial class MainWindow
     private GameSession? _session;
     private DispatcherQueueTimer? _sessionTimer;
     private CancellationTokenSource? _artworkLookup;
-    private Image? _frontBackdrop;
+    private Grid? _frontBackdrop;
     private string? _backdropPath;
     private int _backdropRequest, _paletteRequest;
 
@@ -581,14 +581,19 @@ public sealed partial class MainWindow
             return;
         }
         var layer = old == BackdropA ? BackdropB : BackdropA;
-        layer.Source = null;
+        var (picture, soft) = layer == BackdropA ? (BackdropAPicture, BackdropASoft) : (BackdropBPicture, BackdropBSoft);
+        picture.Source = soft.Source = null;
         ElementCompositionPreview.GetElementVisual(layer).Opacity = 0;
         layer.Opacity = 1;
         var bitmap = LoadImage(path, 1920);
         if (bitmap is null) return;
-        void Arrived()
+        var blurred = SoftBackdrop.CreateAsync(path, Root.ActualHeight > 0 ? Root.ActualWidth / Root.ActualHeight : 16 / 9.0);
+        async void Arrived()
         {
+            // The blurred side comes with its picture, never after it; without it (null) the picture shows anyway.
+            var side = await blurred;
             if (_backdropRequest != request || _exiting) return;
+            soft.Source = side;
             _frontBackdrop = layer;
             // A soft cross-fade, and each picture moves while it is up (in, out, sideways, rising), a different way each
             // turn, so the change never feels like a cut.
@@ -601,7 +606,7 @@ public sealed partial class MainWindow
         {
             if (_backdropRequest == request && old is not null) Motion.Fade(old, 0, 320, _prefs.ReduceMotion);
         };
-        layer.Source = bitmap;
+        picture.Source = bitmap;
     }
 
     /// <summary>Starts the selected game, or brings it back when it is already running.</summary>

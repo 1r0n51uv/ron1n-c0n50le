@@ -28,9 +28,17 @@
         </Grid.Resources>
 
         <!-- The focused game's artwork fills the screen, clear in the top shelf and fading under the dock. -->
-        <Image x:Name="BackdropA" Stretch="UniformToFill" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        <Image x:Name="BackdropB" Stretch="UniformToFill" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <!-- Each layer is the sharp picture and, over its left side, the same one blurred (SoftSide): they move and fade together. -->
+        <Grid x:Name="BackdropA" Opacity="0" IsHitTestVisible="False">
+            <Image x:Name="BackdropAPicture" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Image x:Name="BackdropASoft" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
+        <Grid x:Name="BackdropB" Opacity="0" IsHitTestVisible="False">
+            <Image x:Name="BackdropBPicture" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Image x:Name="BackdropBSoft" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
         <Rectangle Fill="{StaticResource AmbientBrush}" IsHitTestVisible="False"/>
+        <Rectangle Fill="{StaticResource HeroShadeBrush}" IsHitTestVisible="False"/>
         <Rectangle x:Name="ShelfFade" Fill="{StaticResource ShelfFadeBrush}" IsHitTestVisible="False"/>
         <Rectangle Fill="{StaticResource ShelfTopBrush}" IsHitTestVisible="False" Height="320" VerticalAlignment="Top"/>
         <Rectangle x:Name="PageDim" Fill="{StaticResource DimBrush}" Opacity="0" IsHitTestVisible="False"/>
@@ -46,8 +54,6 @@
                     </Grid.RowDefinitions>
                     <!-- Top shelf: the focused game, like a tvOS product screen. -->
                     <Grid x:Name="TopShelf" Padding="90,0,90,44">
-                        <Rectangle x:Name="HeroShade" Fill="{StaticResource HeroShadeBrush}" IsHitTestVisible="False" Width="1500" Height="900"
-                                   HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-330,-300,0,-260"/>
                         <!-- It rests just above the dock and grows upwards, at most to the top of the widgets: a short text leaves
                              the free space above it, a long one scrolls. ApplyHeroScale sets the top margin. -->
                         <Grid x:Name="Hero" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="0,150,0,0" MaxWidth="1000"

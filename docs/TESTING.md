@@ -37,7 +37,8 @@ Sistema → Libreria → Cartella giochi → `tools/TestGames/library`.
 
 ## Altre prove
 
-- [ ] Home: l'immagine del gioco riempie tutto lo schermo, anche con uno sfondo molto largo, senza fascia scura a sinistra;
+- [ ] Home: l'immagine del gioco riempie tutto lo schermo, anche con uno sfondo molto largo; a sinistra, dietro logo
+      e testo, è sfocata e scura come un vetro, e la sfocatura svanisce verso destra senza un bordo visibile;
       logo e testo si leggono anche su un'immagine chiara. Ripetere col tema chiaro.
 - [ ] Vetro "Liquid": nessun bordo chiaro su dock, barra in alto, widget, menu e avvisi. Con "Medio" il bordo c'è ancora.
 - [ ] Primo avvio dopo la 0.5.4: i giochi si aggiornano uno alla volta; quelli su Steam o Nintendo hanno il testo ufficiale in
