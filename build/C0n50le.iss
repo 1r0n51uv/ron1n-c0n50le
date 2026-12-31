@@ -42,8 +42,10 @@ WizardStyle=modern
 ShowLanguageDialog=yes
 LanguageDetectionMethod=uilanguage
 UsePreviousLanguage=yes
-; Updates run silently from inside the app; close it through Restart Manager if it is still up.
-CloseApplications=yes
+; Updates run silently from inside the app; close it through Restart Manager if it is still up. Force: a c0n50le that
+; hangs on its way out, or keeps itself in the tray when asked to close, would otherwise hold its files and the update
+; would not install (seen with 0.5.1 → 0.5.2: an AppHang right after the download, still 0.5.1 afterwards).
+CloseApplications=force
 RestartApplications=no
 
 [Languages]
