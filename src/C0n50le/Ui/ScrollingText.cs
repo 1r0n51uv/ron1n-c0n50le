@@ -17,8 +17,10 @@ namespace C0n50le.Ui;
 /// </summary>
 public sealed class ScrollingText : Panel
 {
-    private const float Speed = 42f;            // pixels a second
-    private const float RestStart = 1.8f, RestEnd = 1.4f, Fade = 0.35f;
+    // Pixels a second. A description scrolls at reading pace, about a line every two seconds; a title on one line can
+    // go faster, since the eye follows a single line.
+    private const float Speed = 42f, LineSpeed = 14f;
+    private const float RestStart = 1.8f, RestEnd = 1.4f, LinesRestStart = 3.5f, LinesRestEnd = 3f, Fade = 0.35f;
 
     private readonly TextBlock _text = new();
     private double _overflow;
@@ -129,8 +131,9 @@ public sealed class ScrollingText : Panel
         ElementCompositionPreview.SetIsTranslationEnabled(_text, true);
         var compositor = visual.Compositor;
         var travel = (float)_overflow;
-        var move = Math.Max(1.5f, travel / Speed);
-        var total = Fade + RestStart + move + RestEnd + Fade;
+        var move = Math.Max(1.5f, travel / (_vertical ? LineSpeed : Speed));
+        var restStart = _vertical ? LinesRestStart : RestStart;
+        var total = Fade + restStart + move + (_vertical ? LinesRestEnd : RestEnd) + Fade;
         float At(float seconds) => Math.Clamp(seconds / total, 0f, 1f);
 
         // Rests at the start, scrolls to the end at a steady pace, rests there, then (after the fade) the next turn
@@ -138,8 +141,8 @@ public sealed class ScrollingText : Panel
         var end = _vertical ? new Vector3(0, -travel, 0) : new Vector3(-travel, 0, 0);
         var position = compositor.CreateVector3KeyFrameAnimation();
         position.InsertKeyFrame(0, Vector3.Zero);
-        position.InsertKeyFrame(At(Fade + RestStart), Vector3.Zero);
-        position.InsertKeyFrame(At(Fade + RestStart + move), end, compositor.CreateLinearEasingFunction());
+        position.InsertKeyFrame(At(Fade + restStart), Vector3.Zero);
+        position.InsertKeyFrame(At(Fade + restStart + move), end, compositor.CreateLinearEasingFunction());
         position.InsertKeyFrame(1, end, compositor.CreateStepEasingFunction());
         position.Duration = TimeSpan.FromSeconds(total);
         position.IterationBehavior = AnimationIterationBehavior.Forever;

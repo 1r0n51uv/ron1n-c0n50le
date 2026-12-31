@@ -73,6 +73,10 @@ public sealed class Preferences
     public string GalleryFolder { get; set; } = "";
     /// <summary>The Home Assistant webhook that shows the games on the home panel; "" sends nothing.</summary>
     public string PanelUrl { get; set; } = "";
+    /// <summary>Home Assistant long-lived access token for the PC's power button on the panel; "" leaves it off.</summary>
+    public string PanelToken { get; set; } = "";
+    /// <summary>The Home Assistant button whose press shuts the PC down.</summary>
+    public string PanelShutdownEntity { get; set; } = Widgets.HomeShutdown.DefaultEntity;
 
     /// <summary>Personal SteamGridDB API key; "" leaves that source of logos and backgrounds off.</summary>
     public string SteamGridDbKey { get; set; } = "";
@@ -218,6 +222,9 @@ public sealed class Preferences
         SteamGridDbKey = (SteamGridDbKey ?? "").Trim();
         PanelUrl = (PanelUrl ?? "").Trim();
         if (PanelUrl.Length > 0 && !Widgets.HomePanel.IsValidUrl(PanelUrl)) PanelUrl = "";
+        PanelToken = (PanelToken ?? "").Trim();
+        PanelShutdownEntity = (PanelShutdownEntity ?? "").Trim();
+        if (!Widgets.HomeShutdown.IsValidEntity(PanelShutdownEntity)) PanelShutdownEntity = Widgets.HomeShutdown.DefaultEntity;
         IgnoredUpdate = (IgnoredUpdate ?? "").Trim();
         if (Language is not ("" or "it-IT" or "en-US")) Language = "";
     }

@@ -37,6 +37,10 @@ Sistema → Libreria → Cartella giochi → `tools/TestGames/library`.
 
 ## Altre prove
 
+- [ ] Spegnimento da Home Assistant (docs/HOME_ASSISTANT.md): premere il pulsante sulla dashboard chiede conferma; con la
+      home davanti compare l'avviso, Annulla ferma Windows; senza risposta c0n50le si chiude dopo 25 s e il PC si spegne.
+      Riaprendo c0n50le subito dopo una pressione non succede niente. Con un token sbagliato il registro lo dice.
+- [ ] Una descrizione lunga scorre a velocità di lettura (circa una riga ogni due secondi), con pause più lunghe in cima e in fondo.
 - [ ] Sistema: scorrere in fretta le categorie (stick tenuto, LB/RB, clic veloci col mouse). Si ferma sull'ultima, la CPU
       torna a riposo e B/Esc chiude la pagina; nel registro nessun "Interfaccia bloccata".
 - [ ] Avvio di un gioco: c0n50le resta aperto mentre il gioco gira, la card dice "In esecuzione" e il tempo di gioco sale.
