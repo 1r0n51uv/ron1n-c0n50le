@@ -57,8 +57,8 @@ Sistema → Libreria → Cartella giochi → `tools/TestGames/library`.
 - [ ] Schermata di avvio di un gioco senza logo e con un nome di due parole: il titolo è intero, non tagliato.
 - [ ] Appena aperta la home, prima di ogni altro tasto: la prima freccia seleziona una card.
 
-- [ ] Home: logo, dettagli e descrizione partono all'altezza dei widget; una descrizione lunga riempie lo spazio fino alla
-      fila dei giochi e poi scorre. Ripetere con "Dimensione di logo e descrizione" a 80% e 130%.
+- [ ] Home: logo, dettagli e descrizione poggiano appena sopra la fila dei giochi; una descrizione breve lascia lo spazio
+      libero in alto, una lunga cresce fino all'altezza dei widget e poi scorre. Ripetere con "Dimensione di logo e descrizione" a 80% e 130%.
 - [ ] Pannello di casa impostato: icona di Home Assistant azzurra nell'app bar; spento Home Assistant diventa grigia entro un
       minuto o due; senza indirizzo non c'è.
 - [ ] Steam ed Epic installati: i giochi compaiono con il nome del negozio e partono dal launcher.
