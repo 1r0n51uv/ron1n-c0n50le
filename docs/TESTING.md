@@ -37,6 +37,14 @@ Sistema → Libreria → Cartella giochi → `tools/TestGames/library`.
 
 ## Altre prove
 
+- [ ] Sistema: scorrere in fretta le categorie (stick tenuto, LB/RB, clic veloci col mouse). Si ferma sull'ultima, la CPU
+      torna a riposo e B/Esc chiude la pagina; nel registro nessun "Interfaccia bloccata".
+- [ ] Avvio di un gioco: c0n50le resta aperto mentre il gioco gira, la card dice "In esecuzione" e il tempo di gioco sale.
+      Ripetere con un gioco lento (Make-TestLibrary non basta: serve un exe che apra la finestra dopo qualche secondo) e
+      B/Esc sulla schermata di avvio. Nel registro nessun "Sessione: Parametro non corretto".
+- [ ] Schermata di avvio di un gioco senza logo e con un nome di due parole: il titolo è intero, non tagliato.
+- [ ] Appena aperta la home, prima di ogni altro tasto: la prima freccia seleziona una card.
+
 - [ ] Home: logo, dettagli e descrizione partono all'altezza dei widget; una descrizione lunga riempie lo spazio fino alla
       fila dei giochi e poi scorre. Ripetere con "Dimensione di logo e descrizione" a 80% e 130%.
 - [ ] Pannello di casa impostato: icona di Home Assistant azzurra nell'app bar; spento Home Assistant diventa grigia entro un

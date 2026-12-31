@@ -337,11 +337,23 @@ public sealed partial class MainWindow
                 ToggleSystem();
                 args.Handled = true;
                 break;
+            // Arrows move from the focused element: with none (the focus asked at start did not take), the first
+            // arrow puts it on the selection, as the pad's first move does, instead of doing nothing.
+            case VirtualKey.Up or VirtualKey.Down or VirtualKey.Left or VirtualKey.Right when NothingFocused():
+                FocusFirst(ActiveLayer);
+                args.Handled = true;
+                break;
             case VirtualKey.Enter when TourVisible && !AlertOpen:
                 TourAdvance();
                 args.Handled = true;
                 break;
         }
+    }
+
+    private bool NothingFocused()
+    {
+        if (Root.XamlRoot is null || IntroVisible || TourVisible) return false;
+        return FocusManager.GetFocusedElement(Root.XamlRoot) is not DependencyObject focused || !IsInside(focused, ActiveLayer);
     }
 
     private bool _keyFromPad;

@@ -44,8 +44,16 @@ public sealed partial class MainWindow
         var box = from.TransformToVisual(Root).TransformBounds(new Windows.Foundation.Rect(0, 0, from.ActualWidth, from.ActualHeight));
         if (box.Width < 1 || box.Height < 1) box = new Windows.Foundation.Rect(Root.ActualWidth * .05, Root.ActualHeight * .7, 400, 100);
         if (hasLogo) LaunchLogo.Source = HeroLogo.Source;
-        else LaunchTitle.Text = Home.HeroTitle;
-        subject.Width = box.Width;
+        else
+        {
+            // The home's title is laid out in the scaled stage: at its on-screen size it breaks the same way and fits its
+            // box, where at the stage's 76 a two-word name wrapped into a box one line high and was cut.
+            var factor = box.Width / Math.Max(1, from.ActualWidth);
+            LaunchTitle.FontSize = HeroTitleText.FontSize * factor;
+            LaunchTitle.LineHeight = HeroTitleText.LineHeight * factor;
+            LaunchTitle.Text = Home.HeroTitle;
+        }
+        subject.Width = box.Width + 1;
         subject.Height = box.Height;
         subject.Visibility = Visibility.Visible;
 
@@ -156,6 +164,9 @@ public sealed partial class MainWindow
             {
                 var visual = ElementCompositionPreview.GetElementVisual(element);
                 visual.StopAnimation("Scale");
+                // Only the one that flew has Translation: stopping it on the other threw, which ended the game's session
+                // at its first window or, after B/Esc, closed c0n50le.
+                ElementCompositionPreview.SetIsTranslationEnabled(element, true);
                 visual.StopAnimation("Translation");
             }
             LaunchLayer.Visibility = Visibility.Collapsed;

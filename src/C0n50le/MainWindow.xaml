@@ -395,7 +395,8 @@
                 <Rectangle Fill="{StaticResource DimBrush}" Opacity=".45"/>
             </Grid>
             <Image x:Name="LaunchLogo" Visibility="Collapsed" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            <TextBlock x:Name="LaunchTitle" Visibility="Collapsed" FontSize="76" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center"
+            <TextBlock x:Name="LaunchTitle" Visibility="Collapsed" FontSize="76" FontWeight="Bold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                       LineStackingStrategy="BlockLineHeight" TextAlignment="Center"
                        HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}"/>
         </Grid>
 

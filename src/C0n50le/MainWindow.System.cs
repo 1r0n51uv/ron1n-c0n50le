@@ -84,10 +84,23 @@ public sealed partial class MainWindow
         if (SystemPage.Visibility != Visibility.Visible || IsOverlayOpen) return;
         var next = Math.Clamp(_category + step, 0, SystemCategories.Length - 1);
         if (next == _category) return;
-        _category = next;
         Sounds.Play(UiSound.Move);
-        RenderSystem();
+        SelectCategory(next);
         FocusCategory();
+    }
+
+    /// <summary>Shows another category's settings, keeping the sidebar's buttons and only changing which is bright.</summary>
+    private void SelectCategory(int category)
+    {
+        _category = category;
+        for (var index = 0; index < Categories.Children.Count; index++)
+        {
+            if (Categories.Children[index] is not Button button) continue;
+            var selected = index == category;
+            button.Opacity = selected || button.FocusState != FocusState.Unfocused ? 1 : 0.62;
+            AutomationProperties.SetItemStatus(button, selected ? Strings.Get("Selected") : "");
+        }
+        RenderRows();
     }
 
     private void FocusCategory()
@@ -125,13 +138,13 @@ public sealed partial class MainWindow
             AutomationProperties.SetName(button, Strings.Get(key));
             if (selected) AutomationProperties.SetItemStatus(button, Strings.Get("Selected"));
             // Moving over a category shows its settings, like tvOS.
+            // Moving only marks the buttons already there: rebuilding the sidebar from its own GotFocus moved the focus
+            // again, and the late GotFocus of the removed buttons kept bouncing it, holding the interface at full load.
             button.GotFocus += (_, _) =>
             {
                 button.Opacity = 1;
-                if (_category == position) return;
-                _category = position;
-                RenderSystem();
-                FocusCategory();
+                if (_category == position || !Categories.Children.Contains(button)) return;
+                SelectCategory(position);
             };
             button.LostFocus += (_, _) => button.Opacity = _category == position ? 1 : 0.62;
             button.Click += (_, _) =>
