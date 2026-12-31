@@ -3,14 +3,6 @@ using System.Text.Json.Serialization;
 namespace C0n50le.Core.Library;
 
 /// <summary>Where a game in the library comes from.</summary>
-/// <summary>The description sources a game can be set to.</summary>
-public static class DescriptionSources
-{
-    public const string Automatic = "";
-    public const string LaunchBox = "launchbox";
-    public const string Wikipedia = "wikipedia";
-}
-
 public static class GameSource
 {
     public const string Manual = "manual";
@@ -85,66 +77,33 @@ public sealed class Artwork
     public string Logo { get; set; } = "";
     /// <summary>A wide picture with the title, for a card when there is no logo.</summary>
     public string Banner { get; set; } = "";
-    /// <summary>The picture chosen for the card in the detail page; it replaces the automatic one.</summary>
-    public string CardImage { get; set; } = "";
-    /// <summary>The logo chosen in the detail page; it replaces the catalog's.</summary>
-    public string LogoImage { get; set; } = "";
-    /// <summary>Where this game's description comes from: automatic (LaunchBox, translated), or Wikipedia.</summary>
-    public string DescriptionSource { get; set; } = DescriptionSources.Automatic;
-
-    /// <summary>The logo to show: the chosen one, else the catalog's (or the store's), when the file is there.</summary>
-    public string? LogoToShow(Func<string, bool> exists) =>
-        LogoImage.Length > 0 && exists(LogoImage) ? LogoImage : Logo.Length > 0 && exists(Logo) ? Logo : null;
-    /// <summary>The backgrounds chosen in the detail page, shown in turn behind the home.</summary>
-    public List<string> Backgrounds { get; set; } = [];
+    /// <summary>The logo to show, when the file is there.</summary>
+    public string? LogoToShow(Func<string, bool> exists) => Logo.Length > 0 && exists(Logo) ? Logo : null;
     /// <summary>The catalog's other wide pictures, files in the data folder, shown in turn after <see cref="Background"/>.</summary>
     public List<string> MoreBackgrounds { get; set; } = [];
     /// <summary>The catalog's facts for the badges under the title.</summary>
     public Catalog.GameInfo Info { get; set; } = new();
 
-    /// <summary>The background shown first; empty means a random one each time.</summary>
-    public string StartBackground { get; set; } = "";
+    /// <summary>The order the backgrounds take turns in: a random one first, then the others in random order.</summary>
+    public static List<string> BackgroundOrder(IReadOnlyList<string> all, Random random) => [.. all.OrderBy(_ => random.Next())];
 
-    /// <summary>
-    /// The order the backgrounds take turns in: the starting one first (the chosen one, else a random one), then
-    /// the others in random order.
-    /// </summary>
-    public static List<string> BackgroundOrder(IReadOnlyList<string> all, string start, Random random)
-    {
-        if (all.Count == 0) return [];
-        var first = all.Contains(start) ? start : all[random.Next(all.Count)];
-        return [first, .. all.Where(path => path != first).OrderBy(_ => random.Next())];
-    }
-
-    /// <summary>The backgrounds to show: the chosen ones still on disk, else the catalog's.</summary>
-    public IReadOnlyList<string> BackgroundsToShow(Func<string, bool> exists)
-    {
-        var chosen = (Backgrounds ?? []).Where(path => path.Length > 0 && exists(path)).ToList();
-        if (chosen.Count > 0) return chosen;
-        if (!HasCatalogMedia || Background.Length == 0 || !exists(Background)) return [];
-        return [Background, .. (MoreBackgrounds ?? []).Where(path => path.Length > 0 && exists(path))];
-    }
+    /// <summary>The backgrounds still on disk.</summary>
+    public IReadOnlyList<string> BackgroundsToShow(Func<string, bool> exists) => !HasCatalogMedia ? []
+        : [.. (MoreBackgrounds ?? []).Prepend(Background).Where(path => path.Length > 0 && exists(path))];
 
     /// <summary>Which pictures were fetched: older art (without logo and banner) is completed by itself.</summary>
     public int MediaVersion { get; set; }
 
     // 3: more backgrounds in turn and the facts for the badges. 4: the cover's address.
-    public const int CurrentMediaVersion = 4;
+    // 5: everything from LaunchBox, with the publisher's own Italian text.
+    public const int CurrentMediaVersion = 5;
 
     /// <summary>
-    /// Forgets everything that came from the catalogs and stores (the match, the pictures, the texts, the facts) so the
-    /// game is looked up again from scratch, as if it had just been added. What the user chose by hand (the card picture,
-    /// the logo and the backgrounds picked in the detail page, where the description comes from) stays, unless
-    /// <paramref name="includeChosen"/> says to forget those too.
+    /// Forgets everything that came from the catalog (the match, the pictures, the texts, the facts) so the game is looked
+    /// up again from scratch, as if it had just been added.
     /// </summary>
-    public void ResetCatalog(bool includeChosen = false)
+    public void ResetCatalog()
     {
-        if (includeChosen)
-        {
-            CardImage = LogoImage = StartBackground = "";
-            Backgrounds = [];
-            DescriptionSource = DescriptionSources.Automatic;
-        }
         Description = "";
         Descriptions = [];
         Card = CardUrl = Background = Logo = Banner = "";

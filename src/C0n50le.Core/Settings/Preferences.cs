@@ -20,8 +20,6 @@ public sealed class Preferences
     public bool ShowBatteries { get; set; } = true;
     /// <summary>The TV browser (JoyChromium) installs with the app, on its first start.</summary>
     public bool InstallBrowser { get; set; } = true;
-    /// <summary>Italian descriptions translated from LaunchBox on this PC (the model is downloaded once).</summary>
-    public bool OfflineTranslation { get; set; } = true;
     public List<Game> Manual { get; set; } = [];
     public List<string> Hidden { get; set; } = [];
     public Dictionary<string, string> Watched { get; set; } = [];
@@ -77,9 +75,6 @@ public sealed class Preferences
     public string PanelToken { get; set; } = "";
     /// <summary>The Home Assistant button whose press shuts the PC down.</summary>
     public string PanelShutdownEntity { get; set; } = Widgets.HomeShutdown.DefaultEntity;
-
-    /// <summary>Personal SteamGridDB API key; "" leaves that source of logos and backgrounds off.</summary>
-    public string SteamGridDbKey { get; set; } = "";
 
     // Start
     public bool OpenFullscreen { get; set; } = true;
@@ -193,8 +188,8 @@ public sealed class Preferences
         PlaySecondsPaths = Valid(PlaySecondsPaths);
         foreach (var art in Art.Values.Where(art => art is not null))
         {
-            art.Backgrounds ??= [];
-            art.CardImage ??= "";
+            art.MoreBackgrounds ??= [];
+            art.Descriptions ??= [];
             art.CardUrl ??= "";
         }
         Manual.RemoveAll(game => game is null || string.IsNullOrWhiteSpace(game.Path));
@@ -219,7 +214,6 @@ public sealed class Preferences
         NewsFeed = (NewsFeed ?? "").Trim();
         if (NewsFeed.Length > 0 && !Widgets.News.IsValidUrl(NewsFeed)) NewsFeed = "";
         GalleryFolder = (GalleryFolder ?? "").Trim();
-        SteamGridDbKey = (SteamGridDbKey ?? "").Trim();
         PanelUrl = (PanelUrl ?? "").Trim();
         if (PanelUrl.Length > 0 && !Widgets.HomePanel.IsValidUrl(PanelUrl)) PanelUrl = "";
         PanelToken = (PanelToken ?? "").Trim();
@@ -244,13 +238,12 @@ public sealed class Preferences
     }
 
     /// <summary>
-    /// Makes every game look as if it had never been configured: the catalogs' match, pictures and texts are forgotten
-    /// (see <see cref="Artwork.ResetCatalog"/>) and their files deleted; the pictures the user picked by hand stay unless
-    /// <paramref name="includeChosen"/>. Returns how many games were reset.
+    /// Makes every game look as if it had just been added: the match, pictures and texts are forgotten (see
+    /// <see cref="Artwork.ResetCatalog"/>) and their files deleted. Returns how many games were reset.
     /// </summary>
-    public int ResetAllArt(string artFolder, bool includeChosen = false)
+    public int ResetAllArt(string artFolder)
     {
-        foreach (var art in Art.Values) art.ResetCatalog(includeChosen);
+        foreach (var art in Art.Values) art.ResetCatalog();
         PruneArt(artFolder);
         return Art.Count;
     }
@@ -259,8 +252,8 @@ public sealed class Preferences
     public int PruneArt(string artFolder)
     {
         if (!Directory.Exists(artFolder)) return 0;
-        var used = Art.Values.SelectMany(art => new[] { art.Card, art.Background, art.Logo, art.Banner, art.CardImage, art.LogoImage }
-                .Concat(art.Backgrounds ?? []).Concat(art.MoreBackgrounds ?? []))
+        var used = Art.Values.SelectMany(art => new[] { art.Card, art.Background, art.Logo, art.Banner }
+                .Concat(art.MoreBackgrounds ?? []))
             .Where(path => path.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var removed = 0;
         foreach (var file in Directory.GetFiles(artFolder))

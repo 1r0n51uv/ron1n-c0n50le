@@ -37,6 +37,14 @@ Sistema → Libreria → Cartella giochi → `tools/TestGames/library`.
 
 ## Altre prove
 
+- [ ] Home: l'immagine del gioco riempie tutto lo schermo, anche con uno sfondo molto largo, senza fascia scura a sinistra;
+      logo e testo si leggono anche su un'immagine chiara. Ripetere col tema chiaro.
+- [ ] Vetro "Liquid": nessun bordo chiaro su dock, barra in alto, widget, menu e avvisi. Con "Medio" il bordo c'è ancora.
+- [ ] Primo avvio dopo la 0.5.4: i giochi si aggiornano uno alla volta; quelli su Steam o Nintendo hanno il testo ufficiale in
+      italiano, gli altri quello inglese di LaunchBox. La cartella `models` nei dati non c'è più.
+- [ ] Dettagli di un gioco: restano solo Titolo e Modifica; cambiando titolo cambiano da soli logo, immagini e testo.
+- [ ] Sistema: passando da una riga alle categorie, la descrizione in basso sparisce.
+- [ ] Gioco in corso, home davanti (gioco muto), chiudere c0n50le da Gestione attività: riaprendolo il gioco riprende l'audio.
 - [ ] Spegnimento da Home Assistant (docs/HOME_ASSISTANT.md): premere il pulsante sulla dashboard chiede conferma; con la
       home davanti compare l'avviso, Annulla ferma Windows; senza risposta c0n50le si chiude dopo 25 s e il PC si spegne.
       Riaprendo c0n50le subito dopo una pressione non succede niente. Con un token sbagliato il registro lo dice.

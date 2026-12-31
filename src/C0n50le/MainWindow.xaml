@@ -28,10 +28,9 @@
         </Grid.Resources>
 
         <!-- The focused game's artwork fills the screen, clear in the top shelf and fading under the dock. -->
-        <Image x:Name="BackdropA" Stretch="UniformToFill" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Top"/>
-        <Image x:Name="BackdropB" Stretch="UniformToFill" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Top"/>
+        <Image x:Name="BackdropA" Stretch="UniformToFill" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <Image x:Name="BackdropB" Stretch="UniformToFill" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         <Rectangle Fill="{StaticResource AmbientBrush}" IsHitTestVisible="False"/>
-        <Rectangle x:Name="ShelfSide" Fill="{StaticResource ShelfSideBrush}" IsHitTestVisible="False"/>
         <Rectangle x:Name="ShelfFade" Fill="{StaticResource ShelfFadeBrush}" IsHitTestVisible="False"/>
         <Rectangle Fill="{StaticResource ShelfTopBrush}" IsHitTestVisible="False" Height="320" VerticalAlignment="Top"/>
         <Rectangle x:Name="PageDim" Fill="{StaticResource DimBrush}" Opacity="0" IsHitTestVisible="False"/>
@@ -47,6 +46,8 @@
                     </Grid.RowDefinitions>
                     <!-- Top shelf: the focused game, like a tvOS product screen. -->
                     <Grid x:Name="TopShelf" Padding="90,0,90,44">
+                        <Rectangle x:Name="HeroShade" Fill="{StaticResource HeroShadeBrush}" IsHitTestVisible="False" Width="1500" Height="900"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-330,-20,0,-300"/>
                         <!-- It starts level with the widgets, under the shortcut bar; the description gets all the height left down
                              to the dock. ApplyHeroScale sets the height. -->
                         <Grid x:Name="Hero" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,150,0,0" MaxWidth="1000"
@@ -61,7 +62,7 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <Grid MinHeight="96">
-                                <Image x:Name="HeroLogo" MaxHeight="210" MaxWidth="660" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                <Image x:Name="HeroLogo" MaxHeight="250" MaxWidth="790" HorizontalAlignment="Left" VerticalAlignment="Top"
                                        Stretch="Uniform"/>
                                 <TextBlock x:Name="HeroTitleText" Text="{x:Bind Home.HeroTitle, Mode=OneWay}" FontSize="76" FontWeight="Bold"
                                            TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" LineHeight="88"
@@ -72,7 +73,7 @@
                             <StackPanel x:Name="HeroBadges" Grid.Row="1" Orientation="Horizontal" Spacing="12" Margin="0,18,0,0"/>
                             <!-- As many whole lines as fit; a longer text scrolls to its end and starts again, instead of ending in "…". -->
                             <ui:ScrollingText Grid.Row="3" Text="{x:Bind Home.HeroDescription, Mode=OneWay}" Visibility="{x:Bind Home.HasHeroDescription, Mode=OneWay}"
-                                              FontSize="29" FontWeight="Medium" LineHeight="36" MaxLines="10" FitHeight="True" MaxWidth="900"
+                                              FontSize="26" FontWeight="Medium" LineHeight="33" MaxLines="10" FitHeight="True" MaxWidth="900"
                                               Margin="0,18,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Foreground="{StaticResource TextBrush}"/>
                             <!-- While the description (or its translation) is on its way: three lines that breathe. -->
                             <StackPanel x:Name="HeroSkeleton" Grid.Row="3" Spacing="12" Visibility="Collapsed" Margin="0,24,0,0">
@@ -82,7 +83,7 @@
                             </StackPanel>
                             <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12" Margin="0,14,0,0" Visibility="{x:Bind Home.IsRunning, Mode=OneWay}">
                                 <Ellipse Width="12" Height="12" Fill="{StaticResource TextBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{x:Bind Home.HeroStatus, Mode=OneWay}" FontSize="25" FontWeight="SemiBold"
+                                <TextBlock Text="{x:Bind Home.HeroStatus, Mode=OneWay}" FontSize="23" FontWeight="SemiBold"
                                            Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Grid>
@@ -239,7 +240,7 @@
                     </Grid>
                 </Grid>
 
-                <!-- ───────── A game's detail page: its title first, then card picture, backgrounds and description ───────── -->
+                <!-- ───────── A game's detail page: its title, which everything else follows from ───────── -->
                 <Grid x:Name="DetailsPage" Visibility="Collapsed" Padding="90,60,90,40" ColumnSpacing="70">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="560"/>
@@ -391,7 +392,7 @@
         <!-- ───────── Launch: the game's background and logo while it starts ───────── -->
         <Grid x:Name="LaunchLayer" Visibility="Collapsed">
             <Grid x:Name="LaunchBack" Background="{StaticResource BackdropBrush}">
-                <Image x:Name="LaunchBackdrop" Stretch="UniformToFill" VerticalAlignment="Top"/>
+                <Image x:Name="LaunchBackdrop" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 <Rectangle Fill="{StaticResource DimBrush}" Opacity=".45"/>
             </Grid>
             <Image x:Name="LaunchLogo" Visibility="Collapsed" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>

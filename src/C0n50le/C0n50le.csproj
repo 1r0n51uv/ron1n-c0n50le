@@ -15,7 +15,7 @@
     <RootNamespace>C0n50le</RootNamespace>
     <AssemblyName>C0n50le</AssemblyName>
     <Product>c0n50le</Product>
-    <Version>0.5.4</Version>
+    <Version>0.6.0</Version>
     <ApplicationIcon>Assets\c0n50le.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Program.cs is the entry point: it checks for another c0n50le before the interface loads. -->

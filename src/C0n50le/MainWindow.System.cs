@@ -5,7 +5,6 @@ using C0n50le.Core.Input;
 using C0n50le.Core.Library;
 using C0n50le.Core.Localization;
 using C0n50le.Core.Theming;
-using C0n50le.Core.Translation;
 using C0n50le.Core.Widgets;
 using C0n50le.Services;
 using C0n50le.Ui;
@@ -61,7 +60,7 @@ public sealed partial class MainWindow
         UpdateShortcutBar();
         HomeHints.Visibility = Home.IsControllerMode ? Visibility.Visible : Visibility.Collapsed;
         Motion.Fade(PageDim, 0, 220, _prefs.ReduceMotion);
-        _padName = _padButtons = _wakeValue = _translatorValue = null;
+        _padName = _padButtons = _wakeValue = null;
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, FocusSelection);
     }
 
@@ -165,7 +164,7 @@ public sealed partial class MainWindow
     private void RenderRows(int? focusRow = null)
     {
         Rows.Children.Clear();
-        _padName = _padButtons = _wakeValue = _translatorValue = null;
+        _padName = _padButtons = _wakeValue = null;
         CategoryTitle.Text = Strings.Get(SystemCategories[_category].Key);
         RowFooter.Text = "";
         switch (SystemCategories[_category].Key)
@@ -237,31 +236,18 @@ public sealed partial class MainWindow
         {
             // Not while a game is running: the home is hidden behind it and the dock must not be rebuilt under it.
             if (_session is not null) { ShowToast(Strings.Get("CloseGameFirst")); return; }
-            // Keep what was picked by hand, or overwrite that too: the user decides, since it can't be undone.
-            _nextAlertTones = new() { [1] = "TvDangerButton" };
-            var answer = await AlertAsync(Strings.Get("ReloadContent"), Strings.Get("ReloadContentConfirm"), null,
-                Strings.Get("ReloadKeepChoices"), Strings.Get("ReloadAll"), Strings.Get("Cancel"));
-            if (answer is not (0 or 1)) return;
+            if (await AlertAsync(Strings.Get("ReloadContent"), Strings.Get("ReloadContentConfirm"), null,
+                    Strings.Get("ReloadAll"), Strings.Get("Cancel")) != 0) return;
             _artworkLookup?.Cancel();
-            var count = _prefs.ResetAllArt(_paths.ArtFolder, includeChosen: answer == 1);
+            var count = _prefs.ResetAllArt(_paths.ArtFolder);
             _fetched.Clear();
             _artNotFound.Clear();
+            _descriptionRequests.Clear();
             Save();
             AppLog.Write($"Contenuti ricaricati: {count} giochi azzerati");
             ShowToast(Strings.Get("ContentReloading"));
             // A new scan rebuilds the dock and looks every game up again, one after the other, like a first configuration.
             await LoadLibraryAsync();
-            Rerender();
-        });
-        ActionRow("SteamGridDbKey", "SteamGridDbKeyBody", _prefs.SteamGridDbKey.Length > 0 ? Strings.Get("KeySet") : Strings.Get("NotSet"), async () =>
-        {
-            var fields = new StackPanel { Spacing = 14 };
-            var key = Field(fields, Strings.Get("FieldApiKey"), _prefs.SteamGridDbKey);
-            if (await AlertAsync(Strings.Get("SteamGridDbKey"), Strings.Get("SteamGridDbKeyBody"), fields, Strings.Get("Save"), Strings.Get("Cancel")) != 0) return;
-            _prefs.SteamGridDbKey = key.Text.Trim();
-            // Games that still miss a logo or background get another try with the new key.
-            _fetched.Clear();
-            Save();
             Rerender();
         });
         var hidden = LibraryOrder.HiddenGames(_prefs, _detected);
@@ -625,41 +611,6 @@ public sealed partial class MainWindow
             _prefs.Language = values[index];
             Strings.Use(Strings.Resolve(_prefs.Language));
         });
-        Toggle("OfflineTranslation", "OfflineTranslationBody", _prefs.OfflineTranslation, on =>
-        {
-            _prefs.OfflineTranslation = on;
-            if (on) _ = InstallTranslatorAsync(quiet: false);
-        });
-        var translator = Row("Translator", "TranslatorBody", TranslatorValue(), chevron: true);
-        _translatorValue = (TextBlock)translator.Tag;
-        translator.Click += (_, _) =>
-        {
-            Sounds.Play(UiSound.Confirm);
-            if (_translation.IsDownloading) return;
-            if (!_translation.IsInstalled)
-            {
-                _ = InstallTranslatorAsync(quiet: false);
-                return;
-            }
-            OpenMenu([new(Strings.Get("TranslatorRemove"), "\uE74D", Action: () =>
-            {
-                _translation.Remove();
-                Rerender();
-                return Task.CompletedTask;
-            })], translator, translator);
-        };
-    }
-
-    private TextBlock? _translatorValue;
-
-    private string TranslatorValue() =>
-        _translation.IsDownloading ? Strings.Format("TranslatorProgress", (int)Math.Round(_translation.Progress * 100))
-        : _translation.IsInstalled ? Strings.Get("TranslatorInstalled")
-        : Strings.Format("TranslatorDownload", TranslationModel.ApproximateBytes / 1_000_000);
-
-    private void UpdateTranslatorRow()
-    {
-        if (_translatorValue is not null) _translatorValue.Text = TranslatorValue();
     }
 
     // ───────── Rows ─────────
@@ -692,10 +643,18 @@ public sealed partial class MainWindow
         FocusZoom.Attach(button);
         AutomationProperties.SetName(button, Strings.Get(titleKey));
         AutomationProperties.SetHelpText(button, bodyKey.Length > 0 ? Strings.Get(bodyKey) : "");
+        var body = bodyKey.Length > 0 ? Strings.Get(bodyKey) : "";
+        // GotFocus arrives late: a row of the category just left could write its description after the new rows had
+        // cleared it, and the focus moving to the sidebar left the last description standing under another category.
         button.GotFocus += (_, _) =>
         {
-            footer.Text = bodyKey.Length > 0 ? Strings.Get(bodyKey) : "";
+            if (!into.Children.Contains(button)) return;
+            footer.Text = body;
             button.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.4, AnimationDesired = !_prefs.ReduceMotion });
+        };
+        button.LostFocus += (_, _) =>
+        {
+            if (footer.Text == body) footer.Text = "";
         };
         into.Children.Add(button);
         return button;

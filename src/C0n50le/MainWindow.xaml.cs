@@ -42,9 +42,8 @@ public sealed partial class MainWindow : Window
         _startMode = startMode;
         _paths = AppPaths.ForThisApp();
         AppLog.UseFile(_paths.LogFile);
-        _translation = new TranslationService(_paths.Data);
-        _translation.Changed += () => DispatcherQueue.TryEnqueue(UpdateTranslatorRow);
         CursorHider.Initialize(_paths.Data);
+        GameAudio.Initialize(_paths.Data);
         try { _prefs = Preferences.Load(_paths.PreferencesFile); }
         catch (Exception ex)
         {
@@ -93,6 +92,19 @@ public sealed partial class MainWindow : Window
         AppLog.Write($"Avvio c0n50le {Updater.CurrentVersion} ({_startMode})");
     }
 
+    /// <summary>The offline translator of the versions up to 0.5.4 (130 MB): the texts are the publishers' own now.</summary>
+    private void RemoveOldTranslator()
+    {
+        var folder = Path.Combine(_paths.Data, "models");
+        try
+        {
+            if (!Directory.Exists(folder)) return;
+            Directory.Delete(folder, recursive: true);
+            AppLog.Write("Traduttore offline rimosso");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Write($"Traduttore offline: {ex.Message}"); }
+    }
+
     /// <summary>Opens the home, or stays in the tray, depending on how c0n50le was started.</summary>
     public void Start()
     {
@@ -105,6 +117,13 @@ public sealed partial class MainWindow : Window
         _clockTimer.Start();
         _updateTimer.Start();
         StartPolling();
+        // Leftovers of earlier runs: update downloads, and the sound of a game muted when c0n50le stopped abruptly.
+        _ = Task.Run(() =>
+        {
+            Updater.CleanUp();
+            RemoveOldTranslator();
+            GameAudio.RestoreAll();
+        });
         var show = _startMode switch
         {
             StartMode.Tray => false,
@@ -278,7 +297,6 @@ public sealed partial class MainWindow : Window
         _recordingIndicator = null;
         foreach (var watcher in _galleryWatchers) watcher.Dispose();
         GameAudio.RestoreAll();
-        _translation.Dispose();
         _pollTimer?.Stop();
         _frontTimer?.Stop();
         _sessionTimer?.Stop();

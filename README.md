@@ -34,7 +34,7 @@ c0n50le porta la tua libreria PC in una home ispirata a tvOS. Scegli un gioco ne
 ## ✨ Funzionalità
 
 - **Una libreria, più sorgenti.** Rileva i giochi di Steam ed Epic, legge una cartella organizzata con una sottocartella per gioco e permette di aggiungere eseguibili a mano. Gli ultimi giocati compaiono per primi.
-- **Copertine, sfondi e loghi.** L'abbinamento con LaunchBox Games Database è automatico quando il titolo è riconosciuto con certezza. Puoi anche cercare un altro titolo e vedere l'anteprima prima di confermare.
+- **Copertine, sfondi e loghi.** Tutto parte dal titolo: logo, immagini e dettagli arrivano da soli da LaunchBox Games Database, uguali per ogni piattaforma. Se il gioco riconosciuto è sbagliato, basta correggere il titolo.
 - **Avvia, torna alla home, riprendi.** Premi <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F11</kbd> oppure <kbd>Visualizza</kbd> + <kbd>Y</kbd> sul controller per tornare alla home durante una partita. Seleziona di nuovo la card per riprendere il gioco aperto. Alla chiusura del gioco, la home riappare da sola.
 - **Dal controller al mouse, al volo.** Con i controller Xbox, PlayStation e Switch Pro l'interfaccia evidenzia l'elemento selezionato, mostra i suggerimenti dei pulsanti e nasconde il puntatore. Muovi il mouse o premi un tasto per cambiare modalità.
 - **La home come la vuoi tu.** Tema chiaro o scuro, barra in alto e dock in Liquid Glass regolabile su tre profondità o disattivabile, menu contestuali, suoni, musica e tour guidato.
@@ -48,13 +48,11 @@ c0n50le porta la tua libreria PC in una home ispirata a tvOS. Scegli un gioco ne
 
 ### Descrizioni in italiano e inglese
 
-Le descrizioni seguono la lingua dell'interfaccia. La ricerca su Wikipedia parte dal titolo e può trovare anche giochi PlayStation, Xbox, Nintendo o titoli aggiunti manualmente, senza richiedere un ID Steam. La copertura dipende dalle voci disponibili e la ricerca riguarda i metadati dei titoli in libreria. Ogni descrizione viene salvata per titolo e lingua con un link alla fonte.
-
-In italiano la descrizione resta vuota se manca una voce riconosciuta. In inglese sono disponibili anche le descrizioni di LaunchBox e Steam.
+Le descrizioni seguono la lingua dell'interfaccia. In italiano c0n50le usa il testo ufficiale del gioco: dal sito Nintendo per i giochi Nintendo, da Steam per gli altri. Lo prende solo se il titolo coincide, l'anno è compatibile e il testo è davvero in italiano. Se manca, resta la descrizione inglese di LaunchBox.
 
 ## 📸 Screenshot
 
-| Menu di una card | Dettagli e immagini |
+| Menu di una card | Dettagli |
 | :---: | :---: |
 | ![Menu contestuale di un gioco](docs/screenshots/menu.jpg) | ![Dettagli e immagini di un gioco](docs/screenshots/dettagli.jpg) |
 
@@ -92,6 +90,6 @@ Il [workflow Release](https://github.com/1r0n51uv/ron1n-c0n50le/actions/workflow
 
 ## 🙌 Crediti e licenza
 
-c0n50le nasce dalla home di [Console Mode](https://github.com/lippdev/consolemode) di lippdev e dalla libreria a card di RON1N Mode. Immagini e dati dei giochi da [LaunchBox Games Database](https://gamesdb.launchbox-app.com), Steam e Wikipedia; meteo da [Open-Meteo](https://open-meteo.com). I giochi, i loghi e le immagini negli screenshot sono dei rispettivi proprietari; c0n50le non è affiliata a nessuno di loro.
+c0n50le nasce dalla home di [Console Mode](https://github.com/lippdev/consolemode) di lippdev e dalla libreria a card di RON1N Mode. Immagini e dati dei giochi da [LaunchBox Games Database](https://gamesdb.launchbox-app.com), testi italiani da Steam e Nintendo; meteo da [Open-Meteo](https://open-meteo.com). I giochi, i loghi e le immagini negli screenshot sono dei rispettivi proprietari; c0n50le non è affiliata a nessuno di loro.
 
 Distribuita con licenza [GNU AGPL 3.0](LICENSE) · [Avvisi di terze parti](THIRD_PARTY_NOTICES.md)

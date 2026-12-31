@@ -60,7 +60,7 @@ public static class ThemeManager
         var top = (LinearGradientBrush)Application.Current.Resources["SheenBrush"];
         SetStops(top, Alpha(0.20 * sheen), Alpha(0.06 * sheen), Alpha(0), Alpha(0.04 * sheen));
         var rim = (LinearGradientBrush)Application.Current.Resources["RimBrush"];
-        SetStops(rim, Alpha(0.24 * sheen), Alpha(0.04 * sheen), Alpha(0.02 * sheen), Alpha(0.14 * sheen));
+        SetStops(rim, Alpha(0.24 * theme.Rim), Alpha(0.04 * theme.Rim), Alpha(0.02 * theme.Rim), Alpha(0.14 * theme.Rim));
 
         var backdrop = theme.Backdrop;
         var fade = (LinearGradientBrush)Application.Current.Resources["ShelfFadeBrush"];
@@ -68,8 +68,11 @@ public static class ThemeManager
             backdrop.WithAlpha(0xF2));
         var topVeil = (LinearGradientBrush)Application.Current.Resources["ShelfTopBrush"];
         SetStops(topVeil, backdrop.WithAlpha(theme.IsLight ? (byte)0xA6 : (byte)0x8C), backdrop.WithAlpha(0));
-        var side = (LinearGradientBrush)Application.Current.Resources["ShelfSideBrush"];
-        SetStops(side, backdrop.WithAlpha(theme.IsLight ? (byte)0xC8 : (byte)0xB3), backdrop.WithAlpha(0x4D), backdrop.WithAlpha(0));
+        // A soft shade under the logo and the text only, gone before its edges: the picture stays whole around it.
+        var shade = (RadialGradientBrush)Application.Current.Resources["HeroShadeBrush"];
+        shade.GradientStops[0].Color = Color(backdrop.WithAlpha(theme.IsLight ? (byte)0xB8 : (byte)0x8C));
+        shade.GradientStops[1].Color = Color(backdrop.WithAlpha(theme.IsLight ? (byte)0x70 : (byte)0x55));
+        shade.GradientStops[2].Color = Color(backdrop.WithAlpha(0));
         Ambient();
         GlassSurface.Use(theme.Glass, !theme.IsLight);
     }

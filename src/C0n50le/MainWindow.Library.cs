@@ -25,8 +25,6 @@ public sealed partial class MainWindow
 
     private readonly List<Tile> _tiles = [];
     private readonly HashSet<string> _fetched = [];
-    private readonly DescriptionFinder _descriptions = new(Updater.CurrentVersion);
-    private TranslationService _translation = null!;
     private readonly HashSet<string> _descriptionRequests = [];
     private readonly CancellationTokenSource _descriptionLifetime = new();
     private List<Game> _games = [];
@@ -277,8 +275,8 @@ public sealed partial class MainWindow
             var playtime = PlaytimeLabel(game);
             AutomationProperties.SetName(tile.Card, playtime.Length > 0 ? $"{title}, {Strings.Format("PlayedFor", playtime)}" : title);
             // A card still waiting for its pictures breathes like a skeleton until they arrive (or none are found).
-            var waiting = art is not { HasCatalogMedia: true } && !File.Exists(art?.CardImage) && !_artNotFound.Contains(game.Id);
-            var key = string.Join("|", title, art?.Background, art?.Logo, art?.LogoImage, art?.Banner, art?.Card, art?.CardImage, running, waiting, playtime);
+            var waiting = art is not { HasCatalogMedia: true } && !_artNotFound.Contains(game.Id);
+            var key = string.Join("|", title, art?.Background, art?.Logo, art?.Banner, art?.Card, running, waiting, playtime);
             if (tile.Card.Tag is string previous && previous == key) continue;
             tile.Card.Tag = key;
             tile.Card.Content = CardContent(title, art, running, playtime);
@@ -297,10 +295,7 @@ public sealed partial class MainWindow
     {
         var grid = new Grid { CornerRadius = new CornerRadius(30) };
         var media = art is { HasCatalogMedia: true } ? art : null;
-        // The picture chosen in the detail page wins over the automatic composition.
-        if (LoadImage(art?.CardImage, 640) is { } chosen)
-            grid.Children.Add(new Image { Source = chosen, Stretch = Stretch.UniformToFill });
-        else if (LoadImage(media?.Background, 640) is { } background && media!.LogoToShow(File.Exists) is { } logoFile)
+        if (LoadImage(media?.Background, 640) is { } background && media!.LogoToShow(File.Exists) is { } logoFile)
         {
             grid.Children.Add(new Image { Source = background, Stretch = Stretch.UniformToFill });
             grid.Children.Add(new Border { Background = new SolidColorBrush(Windows.UI.Color.FromArgb(60, 0, 0, 0)) });
@@ -416,7 +411,7 @@ public sealed partial class MainWindow
         if (game is not null) details.Add(SourceLabel(game.Source));
         if (art?.IsMatched == true) details.AddRange(art.Details);
         Home.HeroDetails = string.Join("  ·  ", details);
-        ShowBadges(HeroBadges, game is null ? [] : GameBadges.For(game, art, SourceLabel(game.Source), PlaytimeLabel(game), 29, 900));
+        ShowBadges(HeroBadges, game is null ? [] : GameBadges.For(game, art, SourceLabel(game.Source), PlaytimeLabel(game), 26, 900));
         RefreshDescription(game);
         var running = game is not null && _session?.Game.Id == game.Id;
         Home.IsRunning = _session is not null;
@@ -428,7 +423,7 @@ public sealed partial class MainWindow
         HeroLogo.Visibility = logo is null ? Visibility.Collapsed : Visibility.Visible;
         HeroTitleText.Visibility = logo is null ? Visibility.Visible : Visibility.Collapsed;
         // One or more backgrounds: the first now, the others in turn while the game stays selected.
-        _heroBackgrounds = art is null ? [] : Artwork.BackgroundOrder(art.BackgroundsToShow(File.Exists), art.StartBackground, Random.Shared);
+        _heroBackgrounds = art is null ? [] : Artwork.BackgroundOrder(art.BackgroundsToShow(File.Exists), Random.Shared);
         _heroBackground = 0;
         var background = _heroBackgrounds.Count > 0 ? _heroBackgrounds[0] : null;
         ShowBackdrop(background);
@@ -444,39 +439,33 @@ public sealed partial class MainWindow
         foreach (var badge in badges) panel.Children.Add(badge);
     }
 
-    private static string DescriptionTitle(Game game, Artwork? art) =>
-        art is { IsMatched: true, CatalogTitle.Length: > 0 } ? art.CatalogTitle : LibraryOrder.SearchTitle(game, art);
-
     private void RefreshDescription(Game? game)
     {
         Home.HeroDescription = game is null ? Strings.Get("EmptyBody") : "";
         ShowHeroSkeleton(false);
         if (game is null) return;
         var art = _prefs.ArtFor(game);
+        // No match yet: the text comes with the pictures.
+        if (!art.IsMatched) return;
         var language = Strings.Language;
-        var title = DescriptionTitle(game, art);
-        var key = language + "|" + title;
-        var wikipedia = art.DescriptionSource == DescriptionSources.Wikipedia;
-        // English: LaunchBox's own text, unless Wikipedia was chosen for this game.
-        if (!wikipedia && language == Strings.English && art is { IsMatched: true, Description.Length: > 0 })
+        var key = language + "|" + art.CatalogTitle;
+        if (art.Descriptions.TryGetValue(key, out var known))
+        {
+            Home.HeroDescription = known.Text;
+            return;
+        }
+        // Another language than the one it was found in, or a store that didn't answer: LaunchBox's text meanwhile.
+        if (language == Strings.English)
         {
             Home.HeroDescription = art.Description;
             return;
         }
-        // Italian: LaunchBox's text translated on this PC (once the translator is there), or Wikipedia when chosen.
-        var translatable = !wikipedia && WillTranslate(art, language);
-        if (art.Descriptions.TryGetValue(key, out var cached))
+        if (_descriptionRequests.Add(game.Id + "|" + key))
         {
-            var fromLaunchBox = cached.SourceName.StartsWith("LaunchBox", StringComparison.Ordinal);
-            Home.HeroDescription = cached.Text;
-            if (wikipedia ? !fromLaunchBox : !translatable || fromLaunchBox) return;
+            ShowHeroSkeleton(true);
+            _ = FetchDescriptionAsync(game, language, key);
         }
-        if (_descriptionRequests.Add(game.Id + "|" + key + "|" + art.DescriptionSource))
-        {
-            // Nothing to show yet: the lines breathe until the text (or its translation) arrives.
-            if (Home.HeroDescription.Length == 0) ShowHeroSkeleton(true);
-            _ = FetchDescriptionAsync(game, title, language, key);
-        }
+        else Home.HeroDescription = art.Description;
     }
 
     /// <summary>The logo and the description above the cards, at the size chosen in Settings.</summary>
@@ -505,64 +494,26 @@ public sealed partial class MainWindow
         }
     }
 
-    private bool WillTranslate(Artwork art, string language) =>
-        language.StartsWith("it", StringComparison.OrdinalIgnoreCase) && art is { IsMatched: true, Description.Length: > 0 }
-        && _translation.IsInstalled;
-
-    /// <summary>
-    /// The description in <paramref name="language"/>: LaunchBox's English translated offline when it can be (and
-    /// Wikipedia wasn't chosen for the game), else the online sources (Wikipedia, Steam, Microsoft Store).
-    /// </summary>
-    private async Task<LocalizedDescription> FindDescriptionAsync(Game game, string title, string language, CancellationToken token)
-    {
-        var art = _prefs.ArtFor(game);
-        if (art.DescriptionSource != DescriptionSources.Wikipedia && language == Strings.English && art is { IsMatched: true, Description.Length: > 0 })
-            return new(art.Description, art.CatalogUrl, "LaunchBox");
-        if (art.DescriptionSource != DescriptionSources.Wikipedia
-            && language.StartsWith("it", StringComparison.OrdinalIgnoreCase) && art is { IsMatched: true, Description.Length: > 0 })
-        {
-            if (!_translation.IsInstalled) _ = InstallTranslatorAsync(quiet: true);
-            else if (await _translation.TranslateAsync(art.Description, token) is { Length: > 0 } italian)
-                return new(italian, art.CatalogUrl, "LaunchBox · " + Strings.Get("TranslatedOffline"));
-        }
-        return await _descriptions.FindDescriptionAsync(title, game.SteamId, language, token);
-    }
-    /// <summary>Downloads the offline translator, then translates what is on screen.</summary>
-    private async Task InstallTranslatorAsync(bool quiet)
-    {
-        if (_translation.IsInstalled || _translation.IsDownloading || (quiet && !_prefs.OfflineTranslation)) return;
-        if (!quiet) ShowToast(Strings.Get("TranslatorDownloading"));
-        var ok = await _translation.EnsureInstalledAsync(_descriptionLifetime.Token);
-        if (_exiting) return;
-        ShowToast(Strings.Get(ok ? "TranslatorReady" : "TranslatorFailed"));
-        if (!ok) return;
-        _descriptionRequests.Clear();
-        if (!_heroShowsAction) RefreshDescription(SelectedGame);
-    }
-
-    private async Task FetchDescriptionAsync(Game game, string title, string language, string key)
+    private async Task FetchDescriptionAsync(Game game, string language, string key)
     {
         try
         {
+            var art = _prefs.ArtFor(game);
+            if (!Uri.TryCreate(art.CatalogUrl, UriKind.Absolute, out var page)) return;
             await Task.Delay(350, _descriptionLifetime.Token);
-            if (SelectedGame?.Id != game.Id || _heroShowsAction || Strings.Language != language)
+            var result = await _catalog.DescribeAsync(art.CatalogTitle, art.Info, art.Description, page, game.SteamId, language, _descriptionLifetime.Token);
+            if (_exiting || language + "|" + art.CatalogTitle != key) return;
+            // An answer missing from a store is not kept: it is asked again at the next start.
+            if (result.Complete)
             {
-                _descriptionRequests.Remove(game.Id + "|" + key + "|" + _prefs.ArtFor(game).DescriptionSource);
-                ShowHeroSkeleton(false);
-                return;
+                art.Descriptions[key] = result;
+                Save();
             }
-            var result = await FindDescriptionAsync(game, title, language, _descriptionLifetime.Token);
-            if (SelectedGame?.Id == game.Id) ShowHeroSkeleton(false);
-            if (_exiting || result.Text.Length == 0) return;
-            _prefs.ArtFor(game).Descriptions[key] = result;
-            Save();
-            // A late reply must not replace the currently selected game's text or a menu description.
-            if (SelectedGame?.Id == game.Id && !_heroShowsAction && Strings.Language == language
-                && DescriptionTitle(game, _prefs.ArtFor(game)) == title)
-                RefreshDescription(game);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { return; }
         catch (Exception ex) { AppLog.Write($"Descrizione: {ex.Message}"); }
+        // A late reply must not replace the text of another game or of a menu card.
+        if (!_exiting && SelectedGame?.Id == game.Id && !_heroShowsAction) RefreshDescription(game);
     }
 
     private static string SourceLabel(string source) => source switch
@@ -748,6 +699,7 @@ public sealed partial class MainWindow
             {
                 UpdateLaunch();
                 CountPlaytime(_session);
+                if (!IsForeground) GameAudio.RetryRestore();
                 return;
             }
         }
@@ -843,8 +795,8 @@ public sealed partial class MainWindow
     /// <summary>Downloads the entry's pictures and saves them with its texts as the game's artwork.</summary>
     private async Task ApplyCatalogAsync(Game game, CatalogMatch match, CancellationToken token)
     {
-        var entry = await _catalog.GetAsync(match, Strings.Language, token);
-        var files = await DownloadAllAsync(game, match, entry, token);
+        var entry = await _catalog.GetAsync(match, Strings.Language, game.SteamId, token);
+        var files = await DownloadAllAsync(entry, token);
         try
         {
             token.ThrowIfCancellationRequested();
@@ -854,143 +806,25 @@ public sealed partial class MainWindow
     }
 
     /// <summary>The pictures of an entry, downloaded to temporary files (deleted on dispose).</summary>
-    /// <param name="CardAspect">The card picture's width over height when it isn't the catalog's cover; 0 otherwise.</param>
-    /// <param name="CardUrl">Where the card picture was downloaded from; null when there is none.</param>
-    internal sealed record CatalogFiles(string? Cover, string? Background, string? Logo, string? Banner, string?[] More,
-        double CardAspect = 0, string? CardUrl = null) : IDisposable
+    internal sealed record CatalogFiles(string? Cover, string? Logo, string? Banner, string[] Backgrounds) : IDisposable
     {
+        public string? Background => Backgrounds.FirstOrDefault();
+
         public void Dispose()
         {
-            foreach (var file in new[] { Cover, Background, Logo, Banner }.Concat(More))
+            foreach (var file in Backgrounds.Append(Cover).Append(Logo).Append(Banner))
                 if (file is not null && File.Exists(file)) File.Delete(file);
         }
     }
 
-    /// <summary>How many background pictures a game should have: the main one and the ones that follow it on the home.</summary>
-    private const int WantedBackgrounds = 6, MinimumBackgrounds = 5;
-
-    /// <summary>
-    /// A game's pictures, source by source: SteamGridDB first (when the user gave a key), then Steam, then the catalog's
-    /// own. Each picture is the first of that order that downloads: the logo, a wide card (SteamGridDB's horizontal
-    /// grid, Steam's header; only when neither exists the catalog's box art) and up to <see cref="WantedBackgrounds"/>
-    /// backgrounds.
-    /// </summary>
-    private async Task<CatalogFiles> DownloadAllAsync(Game game, CatalogMatch match, CatalogEntry entry, CancellationToken token)
+    private async Task<CatalogFiles> DownloadAllAsync(CatalogEntry entry, CancellationToken token)
     {
-        var title = DescriptionTitle(game, _prefs.ArtFor(game));
-        async Task<List<ArtCandidate>> Safe(string name, Func<Task<List<ArtCandidate>>> get)
-        {
-            try { return await get(); }
-            catch (Exception ex) when (!token.IsCancellationRequested
-                && ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
-            {
-                AppLog.Write($"Immagini da {name}: {ex.Message}");
-                return [];
-            }
-        }
-        var grid = Safe("SteamGridDB", async () =>
-        {
-            var found = await _catalog.SteamGridDbArtAsync(_prefs.SteamGridDbKey, game.SteamId, match.Title, token);
-            // The catalog's title may be spelled otherwise than the game's own: try that name too.
-            return found.Count > 0 || LaunchBoxParser.Normalize(title) == LaunchBoxParser.Normalize(match.Title) ? found
-                : await _catalog.SteamGridDbArtAsync(_prefs.SteamGridDbKey, game.SteamId, title, token);
-        });
-        var steam = Safe("Steam", () => _catalog.SteamArtAsync(game.SteamId, title, token));
-        await Task.WhenAll(grid, steam);
-
-        // The catalog's own pictures take part as the last source, sized like the pages say they are.
-        var own = new List<ArtCandidate>();
-        void Own(Uri? uri, string label, int width, int height)
-        {
-            if (uri is not null) own.Add(new ArtCandidate(uri, "LaunchBox", label, width, height));
-        }
-        Own(entry.Logo, "Clear Logo", 800, 300);
-        Own(entry.Background, "Fanart - Background", 1920, 1080);
-        foreach (var uri in entry.MoreBackgrounds) Own(uri, "Fanart - Background", 1920, 1080);
-
-        var logo = DownloadFirstAsync(ArtSources.ForSources(ArtUse.Logo, await grid, await steam, own), 1, token);
-        var card = DownloadFirstAsync(ArtSources.ForSources(ArtUse.Card, await grid, await steam), 1, token);
-        var backgrounds = DownloadFirstAsync(ArtSources.ForSources(ArtUse.Background, await grid, await steam, own), WantedBackgrounds, token);
+        var cover = TryDownload(entry.Cover, token);
+        var logo = TryDownload(entry.Logo, token);
         var banner = TryDownload(entry.Banner, token);
-        await Task.WhenAll(logo, card, backgrounds, banner);
-
-        var wide = (await card).FirstOrDefault();
-        var cover = wide.File ?? await TryDownload(entry.Cover, token);
-        var shown = (await backgrounds).Select(picture => picture.File).ToList();
-        return new CatalogFiles(cover, shown.FirstOrDefault(), (await logo).FirstOrDefault().File, await banner,
-            [.. shown.Skip(1)], wide.File is not null ? wide.Picture!.Aspect : 0,
-            // Where the card came from, for the home panel that can't read this PC's files.
-            wide.File is not null ? wide.Picture!.Url.AbsoluteUri : cover is not null ? entry.Cover?.AbsoluteUri : null);
-    }
-
-    /// <summary>The first <paramref name="count"/> pictures of the list that download, in the list's order.</summary>
-    private async Task<List<(ArtCandidate? Picture, string? File)>> DownloadFirstAsync(
-        IReadOnlyList<ArtCandidate> candidates, int count, CancellationToken token)
-    {
-        var got = new List<(ArtCandidate? Picture, string? File)>();
-        var queue = candidates.Take(count * 4).ToList();
-        for (var next = 0; next < queue.Count && got.Count < count;)
-        {
-            var batch = queue.Skip(next).Take(count - got.Count).ToList();
-            next += batch.Count;
-            var files = await Task.WhenAll(batch.Select(picture => TryDownload(picture.Url, token)));
-            for (var i = 0; i < batch.Count; i++)
-                if (files[i] is { } file) got.Add((batch[i], file));
-        }
-        return got;
-    }
-
-    /// <summary>
-    /// What is still missing once the game's pictures are in: a logo, or fewer than <see cref="MinimumBackgrounds"/>
-    /// backgrounds. The same title on the other LaunchBox platforms is the last place to look (FC 27 has no logo for
-    /// Windows but has one for Switch). With nothing found, the card shows the game's name.
-    /// </summary>
-    private async Task FindMissingArtAsync(Game game, CatalogMatch match)
-    {
-        var token = _descriptionLifetime.Token;
-        var art = _prefs.ArtFor(game);
-        var needLogo = art.Logo.Length == 0;
-        var have = (art.Background.Length > 0 ? 1 : 0) + art.MoreBackgrounds.Count;
-        if (!needLogo && have >= MinimumBackgrounds) return;
-        try
-        {
-            var found = await _catalog.OtherPlatformArtAsync(match, match.Title, 4, token);
-            var changed = false;
-            if (needLogo && (await DownloadFirstAsync(ArtSources.ForSources(ArtUse.Logo, found), 1, token)).FirstOrDefault().File is { } logo)
-            {
-                try { art.Logo = Core.Settings.Preferences.StoreImage(_paths.ArtFolder, game.Id, "logo", logo); }
-                finally { File.Delete(logo); }
-                AppLog.Write($"Logo da un'altra piattaforma: {game.Id}");
-                changed = true;
-            }
-            if (have < MinimumBackgrounds)
-            {
-                var more = await DownloadFirstAsync(ArtSources.ForSources(ArtUse.Background, found), WantedBackgrounds - have, token);
-                var added = new List<string>();
-                foreach (var (_, file) in more)
-                {
-                    try
-                    {
-                        var path = Core.Settings.Preferences.StoreImage(_paths.ArtFolder, game.Id,
-                            "background" + (art.MoreBackgrounds.Count + added.Count + 2), file!);
-                        // The main background first, the others follow it on the home.
-                        if (art.Background.Length == 0) art.Background = path;
-                        else added.Add(path);
-                        changed = true;
-                    }
-                    finally { File.Delete(file!); }
-                }
-                art.MoreBackgrounds = [.. art.MoreBackgrounds, .. added];
-            }
-            if (!changed) return;
-            Save();
-            UpdateCards();
-            if (SelectedGame?.Id == game.Id && !_heroShowsAction) RefreshHero(fetch: false);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
-        {
-            AppLog.Write($"Immagini da altre piattaforme: {ex.Message}");
-        }
+        var backgrounds = Task.WhenAll(entry.Backgrounds.Select(uri => TryDownload(uri, token)));
+        await Task.WhenAll(cover, logo, banner, backgrounds);
+        return new CatalogFiles(await cover, await logo, await banner, [.. (await backgrounds).OfType<string>()]);
     }
 
     private async Task<string?> TryDownload(Uri? uri, CancellationToken token)
@@ -1003,26 +837,21 @@ public sealed partial class MainWindow
     private void ApplyArtwork(Game game, CatalogMatch match, CatalogEntry entry, CatalogFiles files)
     {
         var art = _prefs.ArtFor(game);
-        // Another title: the pictures chosen for the previous one no longer belong to this game.
-        if (art.CatalogId != match.Id)
-        {
-            art.CardImage = "";
-            art.Backgrounds = [];
-        }
         string Store(string? file, string kind) =>
             file is not null ? Core.Settings.Preferences.StoreImage(_paths.ArtFolder, game.Id, kind, file) : "";
         art.Card = Store(files.Cover, "card");
         art.Background = Store(files.Background, "background");
         art.Logo = Store(files.Logo, "logo");
         art.Banner = Store(files.Banner, "banner");
-        art.MoreBackgrounds = [.. files.More.Select((file, index) => Store(file, "background" + (index + 2))).Where(path => path.Length > 0)];
+        art.MoreBackgrounds = [.. files.Backgrounds.Skip(1).Select((file, index) => Store(file, "background" + (index + 2)))];
         art.Info = entry.Info;
-        _ = FindMissingArtAsync(game, match);
-        art.CardUrl = art.Card.Length > 0 ? files.CardUrl ?? "" : "";
-        art.CoverAspect = art.Card.Length > 0 ? (files.CardAspect > 0 ? files.CardAspect : entry.CoverAspect) : 0;
+        // The cover's address, for the home panel that can't read this PC's files.
+        art.CardUrl = art.Card.Length > 0 ? entry.Cover?.AbsoluteUri ?? "" : "";
+        art.CoverAspect = art.Card.Length > 0 ? entry.CoverAspect : 0;
         art.HasCatalogMedia = true;
         art.MediaVersion = Artwork.CurrentMediaVersion;
         art.Description = entry.Description;
+        art.Descriptions = entry.Text is { Complete: true, Text.Length: > 0 } ? new() { [Strings.Language + "|" + match.Title] = entry.Text } : [];
         art.CatalogId = match.Id;
         art.CatalogTitle = match.Title;
         art.CatalogUrl = match.Page.AbsoluteUri;
