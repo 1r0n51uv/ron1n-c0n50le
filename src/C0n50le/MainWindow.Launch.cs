@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
+using C0n50le.Core.Localization;
 using C0n50le.Services;
 
 namespace C0n50le;
@@ -27,6 +28,7 @@ public sealed partial class MainWindow
     private void BeginLaunch()
     {
         var round = ++_launchRound;
+        _launchDismissed = false;
         var reduce = !Motion.Enabled(_prefs.ReduceMotion);
         var hasLogo = HeroLogo.Visibility == Visibility.Visible && HeroLogo.Source is not null;
         FrameworkElement from = hasLogo ? HeroLogo : HeroTitleText;
@@ -105,10 +107,24 @@ public sealed partial class MainWindow
     /// <summary>Called on every poll of the running game: lets the screen go once the game's window has been up a moment.</summary>
     private void UpdateLaunch()
     {
-        if (!LaunchVisible) return;
+        if (!LaunchVisible || _launchDismissed) return;
         var elapsed = _launchWatch.Elapsed;
         if ((_session?.HasWindow == true && elapsed > LaunchLeast) || elapsed > LaunchMost) EndLaunch(fade: IsForeground);
     }
+
+    /// <summary>B / Esc while waiting: back to the home. The game was already asked to start, so it still opens.</summary>
+    private void DismissLaunch()
+    {
+        // Already fading out.
+        if (_launchDismissed) return;
+        _launchDismissed = true;
+        AppLog.Write("Schermata di avvio chiusa dall'utente");
+        EndLaunch(fade: true);
+        FocusSelection();
+        ShowToast(Strings.Get("LaunchDismissed"));
+    }
+
+    private bool _launchDismissed;
 
     /// <summary>Puts the home back as it was: the game is in front, closed, or never came.</summary>
     private void EndLaunch(bool fade = false)

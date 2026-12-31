@@ -98,6 +98,7 @@ public sealed partial class MainWindow : Window
     {
         if (_started) return;
         _started = true;
+        UiWatchdog.Start(DispatcherQueue);
         _tray = new TrayIcon(() => DispatcherQueue.TryEnqueue(() => ShowHome()), () => DispatcherQueue.TryEnqueue(ExitApp));
         ReturnHotkey.Hook(_handle, () => DispatcherQueue.TryEnqueue(ToggleHome));
         RegisterKeyboardShortcut(report: false);
@@ -129,7 +130,7 @@ public sealed partial class MainWindow : Window
         try { PlaceWindow(); }
         catch (Exception ex) { AppLog.Write($"Schermo intero: {ex.Message}"); }
         UpdateInputLabel();
-        NativeWindows.BringForward(_handle);
+        TakeFront();
         if (firstShow) BeginIntro();
         DispatcherQueue.TryEnqueue(() =>
         {
@@ -138,6 +139,47 @@ public sealed partial class MainWindow : Window
             if (!IsOverlayOpen && !PageOpen && !IntroVisible) FocusSelection();
         });
     }
+
+    private DispatcherQueueTimer? _frontTimer;
+    private int _frontTries;
+
+    /// <summary>
+    /// Asks for the foreground, and again for a few seconds when Windows refuses it (it does at sign-in): without it the
+    /// home is on screen but hears neither the controller nor the keyboard.
+    /// </summary>
+    private void TakeFront()
+    {
+        if (!NativeWindows.BringForward(_handle)) AppLog.Write("Primo piano negato da Windows: riprovo");
+        _frontTries = 0;
+        if (_frontTimer is null)
+        {
+            _frontTimer = DispatcherQueue.CreateTimer();
+            _frontTimer.Interval = ForegroundClaim.RetryEvery;
+            _frontTimer.Tick += (timer, _) =>
+            {
+                if (_exiting || !AppWindow.IsVisible || IsForeground)
+                {
+                    timer.Stop();
+                    if (_frontTries > 0 && IsForeground) AppLog.Write($"Primo piano ottenuto al tentativo {_frontTries}");
+                    return;
+                }
+                if (++_frontTries > ForegroundClaim.Retries)
+                {
+                    timer.Stop();
+                    AppLog.Write($"Primo piano non ottenuto (davanti: {NativeWindows.Front(_handle)})");
+                    return;
+                }
+                ClaimFront();
+            };
+        }
+        _frontTimer.Start();
+    }
+
+    /// <summary>Takes the foreground only if the home is what the user sees and nothing else is being used.</summary>
+    private bool ClaimFront() =>
+        AppWindow.IsVisible
+        && ForegroundClaim.Allowed(NativeWindows.IsOnTop(_handle), _session is not null || _launchPending, NativeWindows.Front(_handle))
+        && NativeWindows.BringForward(_handle);
 
     private void ToggleHome()
     {
@@ -238,6 +280,7 @@ public sealed partial class MainWindow : Window
         GameAudio.RestoreAll();
         _translation.Dispose();
         _pollTimer?.Stop();
+        _frontTimer?.Stop();
         _sessionTimer?.Stop();
         _backdropTimer?.Stop();
         _clockTimer.Stop();

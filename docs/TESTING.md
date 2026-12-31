@@ -26,6 +26,11 @@ Sistema → Libreria → Cartella giochi → `tools/TestGames/library`.
 - [ ] Croce e stick: spostamento, ripetizione tenendo premuto. A avvia, Y apre le opzioni, B chiude/torna al desktop,
       ☰ apre Sistema, LB/RB cambiano categoria.
 - [ ] Durante un gioco, Visualizza+Y riporta alla home; A sulla card riprende il gioco.
+- [ ] Avvio con Windows acceso, mouse, tastiera e due pad collegati: accedere e usare solo il pad. La home risponde e non si
+      blocca; nel registro le righe "Primo piano" e "Controller".
+- [ ] Home visibile ma non attiva (clic sul desktop di un secondo schermo): il primo tasto del pad la riattiva. Con un
+      programma in uso davanti o sull'altro schermo, il pad non glielo toglie.
+- [ ] Steam chiuso: avviare un suo gioco. Il logo continua a muoversi; B torna alla home e il gioco si apre comunque.
 - [ ] Sistema → Comandi → Prova dei pulsanti mostra i pulsanti premuti. Ripetere con un DualSense e uno Switch Pro.
 
 ## Altre prove

@@ -51,6 +51,7 @@
   "WindowNotReady": "The game's window isn't ready yet.",
   "WindowNotFound": "The game's window wasn't found. If it starts through a launcher, set the process to follow in Edit.",
   "LaunchFailed": "Couldn't start it: {0}",
+  "LaunchDismissed": "The game keeps starting.",
   "LibraryFailed": "Library unavailable: {0}",
   "LibraryUpdated": "Library updated: {0} games.",
   "PreferencesUnreadable": "The settings can't be read and won't be overwritten: {0}",
