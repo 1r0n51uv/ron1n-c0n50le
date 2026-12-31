@@ -68,11 +68,10 @@ public static class ThemeManager
             backdrop.WithAlpha(0xF2));
         var topVeil = (LinearGradientBrush)Application.Current.Resources["ShelfTopBrush"];
         SetStops(topVeil, backdrop.WithAlpha(theme.IsLight ? (byte)0xA6 : (byte)0x8C), backdrop.WithAlpha(0));
-        // A soft shade under the logo and the text only, gone before its edges: the picture stays whole around it.
-        var shade = (RadialGradientBrush)Application.Current.Resources["HeroShadeBrush"];
-        shade.GradientStops[0].Color = Color(backdrop.WithAlpha(theme.IsLight ? (byte)0xB8 : (byte)0x8C));
-        shade.GradientStops[1].Color = Color(backdrop.WithAlpha(theme.IsLight ? (byte)0x70 : (byte)0x55));
-        shade.GradientStops[2].Color = Color(backdrop.WithAlpha(0));
+        // The dark (or light) glass under the logo and the text, gone towards the right like the blur below it.
+        var shade = (LinearGradientBrush)Application.Current.Resources["HeroShadeBrush"];
+        SetStops(shade, backdrop.WithAlpha(theme.IsLight ? (byte)0xC8 : (byte)0xB3), backdrop.WithAlpha(theme.IsLight ? (byte)0xA8 : (byte)0x94),
+            backdrop.WithAlpha(0x40), backdrop.WithAlpha(0));
         Ambient();
         GlassSurface.Use(theme.Glass, !theme.IsLight);
     }

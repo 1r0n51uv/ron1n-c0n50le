@@ -1,10 +1,12 @@
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
 using C0n50le.Core.Theming;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Win32;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
@@ -143,6 +145,40 @@ public static class ArtworkPalette
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException or COMException)
         {
+            return null;
+        }
+    }
+}
+
+/// <summary>A background's blurred left side, ready to lay over the picture (see <see cref="SoftSide"/>).</summary>
+public static class SoftBackdrop
+{
+    /// <summary>Call it on the interface's thread; the decoding and the blur run off it. Null when the picture can't be read.</summary>
+    public static async Task<WriteableBitmap?> CreateAsync(string path, double screenAspect)
+    {
+        try
+        {
+            var file = await StorageFile.GetFileFromPathAsync(path);
+            using var stream = await file.OpenReadAsync();
+            var decoder = await BitmapDecoder.CreateAsync(stream);
+            var width = SoftSide.Width;
+            var height = Math.Max(1, (int)Math.Round((double)width * decoder.PixelHeight / decoder.PixelWidth));
+            var transform = new BitmapTransform
+            {
+                ScaledWidth = (uint)width, ScaledHeight = (uint)height, InterpolationMode = BitmapInterpolationMode.Fant
+            };
+            var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, transform,
+                ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
+            var pixels = data.DetachPixelData();
+            await Task.Run(() => SoftSide.Apply(pixels, width, height, screenAspect));
+            var bitmap = new WriteableBitmap(width, height);
+            using (var target = bitmap.PixelBuffer.AsStream()) target.Write(pixels);
+            bitmap.Invalidate();
+            return bitmap;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write($"Sfondo sfocato: {ex.Message}");
             return null;
         }
     }
