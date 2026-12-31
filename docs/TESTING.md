@@ -30,6 +30,8 @@ Sistema → Libreria → Cartella giochi → `tools/TestGames/library`.
       blocca; nel registro le righe "Primo piano" e "Controller".
 - [ ] Home visibile ma non attiva (clic sul desktop di un secondo schermo): il primo tasto del pad la riattiva. Con un
       programma in uso davanti o sull'altro schermo, il pad non glielo toglie.
+- [ ] A su una card: parte l'animazione, resta finché il gioco non è davanti, poi scompare senza mostrare la home. Ripetere con
+      un gioco lento ad aprirsi e con uno in finestra; tornando alla home l'animazione non c'è più.
 - [ ] Steam chiuso: avviare un suo gioco. Il logo continua a muoversi; B torna alla home e il gioco si apre comunque.
 - [ ] Sistema → Comandi → Prova dei pulsanti mostra i pulsanti premuti. Ripetere con un DualSense e uno Switch Pro.
 

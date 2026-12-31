@@ -18,8 +18,11 @@ namespace C0n50le;
 /// </summary>
 public sealed partial class MainWindow
 {
-    // The shortest the screen stays up once the game's window exists, and the longest it stays for a game that never shows one.
-    private static readonly TimeSpan LaunchLeast = TimeSpan.FromMilliseconds(1600), LaunchMost = TimeSpan.FromSeconds(20);
+    // The shortest the screen stays up, the longest it waits (a little more than the session waits for a window), and
+    // how long the game's window is asked to come in front before the home shows again.
+    private static readonly TimeSpan LaunchLeast = TimeSpan.FromMilliseconds(1600), LaunchMost = TimeSpan.FromSeconds(60),
+        HandOver = TimeSpan.FromSeconds(6);
+    private TimeSpan? _handOverSince;
     private readonly Stopwatch _launchWatch = new();
     private int _launchRound;
 
@@ -29,6 +32,7 @@ public sealed partial class MainWindow
     {
         var round = ++_launchRound;
         _launchDismissed = false;
+        _handOverSince = null;
         var reduce = !Motion.Enabled(_prefs.ReduceMotion);
         var hasLogo = HeroLogo.Visibility == Visibility.Visible && HeroLogo.Source is not null;
         FrameworkElement from = hasLogo ? HeroLogo : HeroTitleText;
@@ -104,12 +108,26 @@ public sealed partial class MainWindow
         };
     }
 
-    /// <summary>Called on every poll of the running game: lets the screen go once the game's window has been up a moment.</summary>
+    /// <summary>
+    /// Called on every poll of the running game. Once its window is up the game is brought in front, over this screen,
+    /// and only then the screen goes: the home never shows in between, nor stays over a game that opened behind it.
+    /// </summary>
     private void UpdateLaunch()
     {
         if (!LaunchVisible || _launchDismissed) return;
         var elapsed = _launchWatch.Elapsed;
-        if ((_session?.HasWindow == true && elapsed > LaunchLeast) || elapsed > LaunchMost) EndLaunch(fade: IsForeground);
+        if (elapsed > LaunchMost) { EndLaunch(fade: IsForeground); return; }
+        if (_session is not { HasWindow: true } session || elapsed < LaunchLeast) return;
+        if (!IsForeground) { EndLaunch(); return; }
+        _handOverSince ??= elapsed;
+        if (elapsed - _handOverSince > HandOver)
+        {
+            AppLog.Write("Il gioco non è passato in primo piano");
+            EndLaunch(fade: true);
+            return;
+        }
+        // The next poll finds the home behind and drops the screen; until then it is asked again.
+        session.Resume();
     }
 
     /// <summary>B / Esc while waiting: back to the home. The game was already asked to start, so it still opens.</summary>
