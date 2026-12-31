@@ -480,7 +480,16 @@ public sealed partial class MainWindow
     }
 
     /// <summary>The logo and the description above the cards, at the size chosen in Settings.</summary>
-    private void ApplyHeroScale() => HeroScale.ScaleX = HeroScale.ScaleY = Core.Theming.HeroSize.Nearest(_prefs.HeroScale);
+    /// <summary>The height from the top of the widgets to just above the dock, in the 1080 of the stage.</summary>
+    private const double HeroHeight = 560;
+
+    private void ApplyHeroScale()
+    {
+        var scale = Core.Theming.HeroSize.Nearest(_prefs.HeroScale);
+        HeroScale.ScaleX = HeroScale.ScaleY = scale;
+        // The scale is only drawn, not laid out: a larger hero gets fewer lines, so it never reaches the dock.
+        Hero.Height = HeroHeight / scale;
+    }
 
     private void ShowHeroSkeleton(bool show)
     {

@@ -3,7 +3,10 @@ using C0n50le.Core.Localization;
 using C0n50le.Core.Widgets;
 using C0n50le.Services;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace C0n50le;
 
@@ -16,6 +19,7 @@ public sealed partial class MainWindow
     private TimeSpan _unsavedPlaytime;
     private DispatcherQueueTimer? _panelTimer;
     private bool? _panelReached;
+    private static readonly SolidColorBrush PanelConnected = new(Windows.UI.Color.FromArgb(0xFF, 0x18, 0xBC, 0xF2));
 
     private string PlaytimeLabel(Game game) => Playtime.Label(_prefs.PlaytimeOf(game));
 
@@ -57,15 +61,33 @@ public sealed partial class MainWindow
             await HomePanel.SendAsync(WidgetHttp, _prefs.PanelUrl, HomePanel.Build(_prefs, _games, _session?.Game), CancellationToken.None);
             if (_panelReached != true) AppLog.Write("Pannello di casa: collegato");
             _panelReached = true;
+            RefreshPanelStatus();
             return true;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             if (_panelReached != false) AppLog.Write($"Pannello di casa: non risponde ({(ex as HttpRequestException)?.StatusCode?.ToString() ?? ex.GetType().Name})");
             _panelReached = false;
+            RefreshPanelStatus();
             return false;
         }
         finally { _panelGate.Release(); }
+    }
+
+    /// <summary>The Home Assistant icon in the app bar: hidden until the first answer, or when no address is set.</summary>
+    private void RefreshPanelStatus()
+    {
+        if (_prefs.PanelUrl.Length == 0 || _panelReached is not { } reached)
+        {
+            PanelStatus.Visibility = Visibility.Collapsed;
+            return;
+        }
+        PanelStatusIcon.Foreground = reached ? PanelConnected : (Brush)Application.Current.Resources["TextSecondaryBrush"];
+        PanelStatus.Opacity = reached ? 1 : 0.45;
+        var text = Strings.Get(reached ? "PanelReached" : "PanelUnreachable");
+        AutomationProperties.SetName(PanelStatusIcon, text);
+        ToolTipService.SetToolTip(PanelStatus, text);
+        PanelStatus.Visibility = Visibility.Visible;
     }
 
     /// <summary>On exit the panel is told at once; the wait is short because the window is closing.</summary>
@@ -91,6 +113,8 @@ public sealed partial class MainWindow
             var url = field.Text.Trim();
             if (url.Length > 0 && !HomePanel.IsValidUrl(url)) { ShowToast(Strings.Get("InvalidPanel")); return; }
             _prefs.PanelUrl = url;
+            _panelReached = null;
+            RefreshPanelStatus();
             Save();
             Rerender();
             if (url.Length > 0) ShowToast(Strings.Get(await SendPanelAsync() ? "PanelReached" : "PanelUnreachable"));

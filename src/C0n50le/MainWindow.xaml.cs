@@ -318,6 +318,7 @@ public sealed partial class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(DesktopPill, Strings.Get("BackToDesktop"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PowerPill, Strings.Get("ExitApp"));
         RefreshUpdatePill();
+        RefreshPanelStatus();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SystemBack, Strings.Get("HintBack"));
         UpdateInputLabel();
         Home.RefreshTexts();

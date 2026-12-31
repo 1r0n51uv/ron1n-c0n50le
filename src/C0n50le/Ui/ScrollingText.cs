@@ -49,6 +49,8 @@ public sealed class ScrollingText : Panel
     }, true);
     /// <summary>The lines that fit before it scrolls; 0 is a single line that scrolls sideways.</summary>
     public static readonly DependencyProperty MaxLinesProperty = Register(nameof(MaxLines), 0, (_, _) => { }, true);
+    /// <summary>Shows only the whole lines that fit the height it is given, up to <see cref="MaxLines"/>.</summary>
+    public static readonly DependencyProperty FitHeightProperty = Register(nameof(FitHeight), false, (_, _) => { }, true);
     /// <summary>False keeps it still, starting from its beginning (a card that is not the focused one).</summary>
     public static readonly DependencyProperty ActiveProperty = Register(nameof(Active), true, (_, _) => { }, false);
 
@@ -59,6 +61,7 @@ public sealed class ScrollingText : Panel
     public TextAlignment TextAlignment { get => (TextAlignment)GetValue(TextAlignmentProperty); set => SetValue(TextAlignmentProperty, value); }
     public double LineHeight { get => (double)GetValue(LineHeightProperty); set => SetValue(LineHeightProperty, value); }
     public int MaxLines { get => (int)GetValue(MaxLinesProperty); set => SetValue(MaxLinesProperty, value); }
+    public bool FitHeight { get => (bool)GetValue(FitHeightProperty); set => SetValue(FitHeightProperty, value); }
     public bool Active { get => (bool)GetValue(ActiveProperty); set => SetValue(ActiveProperty, value); }
 
     private static DependencyProperty Register<T>(string name, T fallback, Action<ScrollingText, object> apply, bool remeasure) =>
@@ -87,12 +90,14 @@ public sealed class ScrollingText : Panel
         if (_vertical)
         {
             _text.TextWrapping = TextWrapping.Wrap;
-            _text.MaxLines = _scrolls ? 0 : MaxLines;
+            var line = LineHeight > 0 ? LineHeight : Math.Max(1, FontSize * 1.35);
+            var lines = FitHeight && !double.IsInfinity(available.Height)
+                ? Math.Clamp((int)(available.Height / line), 1, MaxLines) : MaxLines;
+            _text.MaxLines = _scrolls ? 0 : lines;
             var width = double.IsInfinity(available.Width) ? 4000 : available.Width;
             _text.Measure(new Size(width, double.PositiveInfinity));
-            var line = LineHeight > 0 ? LineHeight : Math.Max(1, FontSize * 1.35);
-            var view = Math.Min(_text.DesiredSize.Height, MaxLines * line);
-            _overflow = _scrolls ? Math.Max(0, _text.DesiredSize.Height - MaxLines * line - 1) : 0;
+            var view = Math.Min(_text.DesiredSize.Height, lines * line);
+            _overflow = _scrolls ? Math.Max(0, _text.DesiredSize.Height - lines * line - 1) : 0;
             return new Size(Math.Min(width, _text.DesiredSize.Width), view);
         }
         _text.TextWrapping = TextWrapping.NoWrap;
