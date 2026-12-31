@@ -18,6 +18,16 @@ public sealed class InputTests
         Assert.Equal([InputMode.Controller, InputMode.MouseKeyboard], changes);
     }
 
+    [Theory]
+    [InlineData(true, false, FrontWindow.None, true)]
+    [InlineData(true, false, FrontWindow.Shell, true)]
+    [InlineData(true, false, FrontWindow.BehindHome, true)]
+    [InlineData(true, false, FrontWindow.InUse, false)]
+    [InlineData(false, false, FrontWindow.None, false)]
+    [InlineData(true, true, FrontWindow.None, false)]
+    public void The_home_takes_the_foreground_only_when_nobody_loses_it(bool onTop, bool game, FrontWindow front, bool expected) =>
+        Assert.Equal(expected, ForegroundClaim.Allowed(onTop, game, front));
+
     [Fact]
     public void A_twitching_mouse_does_not_leave_controller_mode()
     {

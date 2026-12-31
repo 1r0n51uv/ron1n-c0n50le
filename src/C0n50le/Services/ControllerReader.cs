@@ -36,10 +36,12 @@ public sealed class ControllerReader
         var now = DateTimeOffset.Now;
         var seen = new HashSet<string>();
         var xbox = false;
+        var slots = 0;
         for (uint slot = 0; slot < 4; slot++)
         {
             if (XInputGetState(slot, out var input) != 0) continue;
             xbox = true;
+            slots |= 1 << (int)slot;
             var state = (input.Buttons & XInputMask) | Stick(input.LeftX / 32768.0, input.LeftY / 32768.0);
             // Everything else on the pad, only to notice that it is being used.
             long extra = input.Buttons;
@@ -52,6 +54,7 @@ public sealed class ControllerReader
         try
         {
             var pads = RawGameController.RawGameControllers;
+            LogPads(slots, pads);
             for (var index = 0; index < pads.Count; index++)
             {
                 var pad = pads[index];
@@ -139,6 +142,29 @@ public sealed class ControllerReader
             _previous[key] = state;
             _previousExtra[key] = extra;
         }
+    }
+
+    private int _loggedSlots = -1, _loggedPads = -1;
+
+    /// <summary>Which controllers Windows sees, each time that changes, and which of them c0n50le has no way to read.</summary>
+    private void LogPads(int slots, IReadOnlyList<RawGameController> pads)
+    {
+        var count = pads.Count;
+        if (slots == _loggedSlots && count == _loggedPads) return;
+        (_loggedSlots, _loggedPads) = (slots, count);
+        var names = new List<string>();
+        for (var index = 0; index < count; index++)
+        {
+            try
+            {
+                var pad = pads[index];
+                var read = pad.HardwareVendorId is 0x054c or 0x057e ? "letto" : "solo se XInput";
+                names.Add($"{pad.DisplayName} {pad.HardwareVendorId:X4}:{pad.HardwareProductId:X4} ({read})");
+            }
+            catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException) { }
+        }
+        AppLog.Write($"Controller: XInput {System.Numerics.BitOperations.PopCount((uint)slots)}; visti da Windows {count}"
+            + (names.Count > 0 ? ": " + string.Join(", ", names) : ""));
     }
 
     private static int Stick(double x, double y) => Math.Abs(x) > Math.Abs(y)

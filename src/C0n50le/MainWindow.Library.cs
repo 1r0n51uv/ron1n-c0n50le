@@ -669,7 +669,11 @@ public sealed partial class MainWindow
             if (!_session.Resume()) ShowToast(Strings.Get("WindowNotReady"));
             return;
         }
-        if (_launchPending) return;
+        if (_launchPending)
+        {
+            ShowToast(Strings.Get("WindowNotReady"));
+            return;
+        }
         _launchPending = true;
         // The launch screen comes first, the moment the button is pressed: it needs the home as it is now (the hero's
         // logo and position), and the game's process, the saves and the dock's rebuild below can each take a while on
@@ -681,11 +685,21 @@ public sealed partial class MainWindow
 
     private bool _launchPending;
 
-    private void StartSession(Game game)
+    private async void StartSession(Game game)
     {
         try
         {
-            _session = new GameSession(game, _prefs.Watched.GetValueOrDefault(game.Id, game.WatchProcess));
+            // Off this thread: a store that is still loading can hold the start for many seconds. The timer runs
+            // meanwhile, so the launch screen still ends at its longest.
+            _sessionTimer?.Start();
+            var watch = _prefs.Watched.GetValueOrDefault(game.Id, game.WatchProcess);
+            var session = await Task.Run(() => new GameSession(game, watch));
+            if (_exiting)
+            {
+                session.Dispose();
+                return;
+            }
+            _session = session;
             _prefs.MarkPlayed(game, DateTimeOffset.Now);
             _artworkLookup?.Cancel();
             Save();
@@ -702,6 +716,8 @@ public sealed partial class MainWindow
         catch (Exception ex)
         {
             AppLog.Write($"Avvio non riuscito: {ex.Message}");
+            _sessionTimer?.Stop();
+            if (_exiting) return;
             _session?.Dispose();
             _session = null;
             EndLaunch();
@@ -712,7 +728,11 @@ public sealed partial class MainWindow
 
     private void PollSession()
     {
-        if (_session is null) return;
+        if (_session is null)
+        {
+            if (_launchPending) UpdateLaunch();
+            return;
+        }
         try
         {
             if (_session.Poll())

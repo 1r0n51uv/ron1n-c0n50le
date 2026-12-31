@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using C0n50le.Core.Input;
 using C0n50le.Core.Library;
 
 namespace C0n50le.Services;
@@ -14,7 +15,7 @@ public sealed class GameSession : IDisposable
     private readonly string _targetName;
     private readonly HashSet<int> _existing;
     private readonly bool _explicitWatch;
-    private readonly DateTime _started = DateTime.UtcNow;
+    private readonly DateTime _started;
     private readonly Process? _launcher;
     private Process? _game;
     private nint _window;
@@ -25,6 +26,7 @@ public sealed class GameSession : IDisposable
     /// <summary>The game itself is running, not just its launcher.</summary>
     public bool HasGame => _game is not null;
 
+    /// <summary>Starts the game. Can take long (a store that is still loading): never call it on the interface's thread.</summary>
     public GameSession(Game game, string watch)
     {
         Game = game;
@@ -44,6 +46,8 @@ public sealed class GameSession : IDisposable
         else if (!Uri.TryCreate(game.LaunchUri, UriKind.Absolute, out var uri) || uri.Scheme is not ("steam" or "com.epicgames.launcher"))
             throw new ArgumentException("Store link not allowed.");
         _launcher = Process.Start(info);
+        // From here, not from the press: a slow start must not eat into the time the window has to appear.
+        _started = DateTime.UtcNow;
         AppLog.Write($"Avvio: {game.Source} {Path.GetFileName(game.Path)}");
     }
 
@@ -153,9 +157,12 @@ internal static class NativeWindows
     [DllImport("user32.dll")] private static extern bool IsIconic(nint hwnd);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32.dll")] public static extern nint GetForegroundWindow();
-    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, nint process);
-    [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint from, uint to, bool attach);
-    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
+    [DllImport("user32.dll")] private static extern nint WindowFromPoint(ScreenPoint point);
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint hwnd, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out ScreenRect rect);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern int GetClassNameW(nint hwnd, [Out] char[] name, int length);
+    [DllImport("user32.dll")] private static extern uint SendInput(uint count, [In] MouseInput[] inputs, int size);
     [DllImport("kernel32.dll")] private static extern nint CreateToolhelp32Snapshot(uint flags, uint pid);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool Process32FirstW(nint snapshot, ref ProcessEntry entry);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool Process32NextW(nint snapshot, ref ProcessEntry entry);
@@ -165,11 +172,58 @@ internal static class NativeWindows
     {
         if (IsIconic(window)) ShowWindowAsync(window, 9);
         if (SetForegroundWindow(window)) return true;
-        var from = GetCurrentThreadId();
-        var to = GetWindowThreadProcessId(GetForegroundWindow(), 0);
-        if (to == 0 || to == from || !AttachThreadInput(from, to, true)) return false;
-        try { return SetForegroundWindow(window); }
-        finally { AttachThreadInput(from, to, false); }
+        // Windows lets the process that made the last input take the foreground: an empty mouse event, which moves and
+        // presses nothing, is enough. Never AttachThreadInput here: it ties this thread to the one in front, and when
+        // that one is busy (signing in, above all) the whole interface freezes with it.
+        SendInput(1, [new MouseInput()], Marshal.SizeOf<MouseInput>());
+        return SetForegroundWindow(window);
+    }
+
+    /// <summary>True when the middle of the window can be seen, with nothing over it.</summary>
+    public static bool IsOnTop(nint window) =>
+        GetWindowRect(window, out var rect) && ShowsAt(window, rect.Middle);
+
+    /// <summary>What is in front, seen from <paramref name="home"/>.</summary>
+    public static FrontWindow Front(nint home)
+    {
+        var front = GetForegroundWindow();
+        if (front == 0 || !IsWindowVisible(front) || IsIconic(front) || !GetWindowRect(front, out var rect)) return FrontWindow.None;
+        var name = new char[64];
+        var length = GetClassNameW(front, name, name.Length);
+        if (new string(name, 0, Math.Max(0, length)) is "Progman" or "WorkerW" or "Shell_TrayWnd") return FrontWindow.Shell;
+        return ShowsAt(home, rect.Middle) ? FrontWindow.BehindHome : FrontWindow.InUse;
+    }
+
+    private static bool ShowsAt(nint window, ScreenPoint point)
+    {
+        const uint root = 2;
+        return GetAncestor(WindowFromPoint(point), root) == window;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ScreenPoint { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ScreenRect
+    {
+        public int Left, Top, Right, Bottom;
+        public readonly ScreenPoint Middle => new() { X = Left + (Right - Left) / 2, Y = Top + (Bottom - Top) / 2 };
+    }
+
+    // INPUT with its MOUSEINPUT, the largest of the union: type 0 is the mouse.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MouseInput
+    {
+        public uint Type;
+        public MouseData Mouse;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MouseData
+    {
+        public int X, Y;
+        public uint Data, Flags, Time;
+        public nuint Extra;
     }
 
     public static List<int> ProcessDescendants(int root)

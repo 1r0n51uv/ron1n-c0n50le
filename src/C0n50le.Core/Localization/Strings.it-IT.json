@@ -51,6 +51,7 @@
   "WindowNotReady": "La finestra del gioco non è ancora pronta.",
   "WindowNotFound": "La finestra del gioco non è stata trovata. Se parte da un launcher, indica il processo da seguire in Modifica.",
   "LaunchFailed": "Avvio non riuscito: {0}",
+  "LaunchDismissed": "Il gioco continua ad avviarsi.",
   "LibraryFailed": "Libreria non disponibile: {0}",
   "LibraryUpdated": "Libreria aggiornata: {0} giochi.",
   "PreferencesUnreadable": "Le impostazioni non sono leggibili e non verranno sovrascritte: {0}",

@@ -115,16 +115,23 @@ public sealed partial class MainWindow
             _ = ToggleRecordingAsync();
             return;
         }
-        if (!IsForeground || Root.XamlRoot is null) return;
-        if (_input.Mode == InputMode.Controller) HideCursor();
-        if (pad.Active)
+        if (Root.XamlRoot is null) return;
+        if (!IsForeground)
         {
-            if (Home.Family != pad.Family)
-            {
-                Home.Family = pad.Family;
-                UpdateShortcutBar();
-            }
-            _input.ControllerUsed();
+            // On screen but not active: this press only wakes the home, the next ones act.
+            if (!pad.Active || DateTimeOffset.Now < _nextClaim) return;
+            _nextClaim = DateTimeOffset.Now + ForegroundClaim.PressEvery;
+            if (!ClaimFront()) return;
+            AppLog.Write("Primo piano ripreso con il controller");
+            PadUsed(pad);
+            return;
+        }
+        if (_input.Mode == InputMode.Controller) HideCursor();
+        if (pad.Active) PadUsed(pad);
+        if (LaunchVisible && (pad.Pressed & ControllerButtons.Back) != 0)
+        {
+            GoBack();
+            return;
         }
         if (IntroVisible) return;
 
@@ -137,6 +144,18 @@ public sealed partial class MainWindow
         if ((pressed & ControllerButtons.Menu) != 0) ToggleSystem();
         if ((pressed & ControllerButtons.LeftShoulder) != 0) { if (ViewerOpen) StepGalleryViewer(-1); else StepCategory(-1); }
         if ((pressed & ControllerButtons.RightShoulder) != 0) { if (ViewerOpen) StepGalleryViewer(1); else StepCategory(1); }
+    }
+
+    private DateTimeOffset _nextClaim;
+
+    private void PadUsed(ControllerState pad)
+    {
+        if (Home.Family != pad.Family)
+        {
+            Home.Family = pad.Family;
+            UpdateShortcutBar();
+        }
+        _input.ControllerUsed();
     }
 
     private bool _capturing;
@@ -265,6 +284,7 @@ public sealed partial class MainWindow
     /// <summary>B / Esc: closes the topmost thing, and from the home goes back to the desktop.</summary>
     private void GoBack()
     {
+        if (LaunchVisible) { DismissLaunch(); return; }
         if (AlertOpen) { DismissAlert(); return; }
         if (ViewerOpen) { CloseGalleryViewer(); return; }
         if (TourVisible) { EndTour(); return; }
