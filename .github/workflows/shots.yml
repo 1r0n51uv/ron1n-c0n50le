@@ -1,0 +1,18 @@
+name: Shots
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet build src/C0n50le/C0n50le.csproj -c Release -r win-x64 -p:Platform=x64
+      - shell: pwsh
+        timeout-minutes: 6
+        run: |
+          $exe = Get-ChildItem src/C0n50le/bin -Recurse -Filter C0n50le.exe | Select-Object -First 1
+          ./tests/Shots.ps1 -App $exe.DirectoryName
